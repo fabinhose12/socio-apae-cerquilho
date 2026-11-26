@@ -1,0 +1,42 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum PaymentMethod {
+  PIX_MENSAL
+  BOLETO_BANCARIO
+  DEBITO_AUTOMATICO
+  CARNE_APAE
+}
+
+enum MemberStatus {
+  AGUARDANDO_CONTATO
+  CONTRIBUINTE_ATIVO
+}
+
+model CampaignConfig {
+  id           Int      @id @default(1)
+  title        String   @default("Sócio Contribuinte • APAE de Cerquilho")
+  memberGoal   Int      @default(100)
+  updatedAt    DateTime @updatedAt
+}
+
+model ContributorMember {
+  id             String        @id @default(cuid())
+  fullName       String
+  whatsapp       String
+  email          String?
+  monthlyAmount  Int           // Valor em reais (ex: 20, 35, 50, 100)
+  paymentMethod  PaymentMethod
+  showPublicName Boolean       @default(true)
+  status         MemberStatus  @default(AGUARDANDO_CONTATO)
+  createdAt      DateTime      @default(now())
+
+  @@index([createdAt(sort: Desc)])
+  @@index([status])
+}
