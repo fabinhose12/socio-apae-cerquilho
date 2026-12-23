@@ -26,14 +26,25 @@ function formatPhoneMask(value: string): string {
   return `(${digits.slice(0, 2)}) ${digits.slice(2, 7)}-${digits.slice(7)}`;
 }
 
+interface Adesao {
+  fullName: string;
+  monthlyAmount: number;
+  paymentMethod: PaymentMethodLabel;
+}
+
+const linkAdesao = (a: Adesao) =>
+  `https://wa.me/${APAE_WHATSAPP_NUMBER}?text=${encodeURIComponent(
+    `Olá, APAE de Cerquilho! Meu nome é ${a.fullName} e acabei de confirmar minha adesão como Sócio Contribuinte no site.\n\nValor: R$ ${a.monthlyAmount},00 por mês\nForma de pagamento: ${a.paymentMethod}`,
+  )}`;
+
 const STEPS = [
   {
     title: "Você escolhe o valor",
     text: "A partir de R$ 20,00 mensais, sem fidelidade ou multa de cancelamento.",
   },
   {
-    title: "A secretaria chama no WhatsApp",
-    text: "Nada é cobrado aqui. A equipe da APAE combina com você como será o pagamento.",
+    title: "A conversa segue no WhatsApp",
+    text: "Ao confirmar, o WhatsApp da APAE abre com sua mensagem pronta. Nada é cobrado no site: a equipe combina o pagamento com você.",
   },
   {
     title: "Você contribui do seu jeito",
@@ -74,11 +85,7 @@ export default function SocioApaePage() {
 
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState("");
-  const [lastSubmitted, setLastSubmitted] = useState<{
-    fullName: string;
-    monthlyAmount: number;
-    paymentMethod: PaymentMethodLabel;
-  } | null>(null);
+  const [lastSubmitted, setLastSubmitted] = useState<Adesao | null>(null);
 
   // Painel Administrativo
   const adminDialog = useRef<HTMLDialogElement>(null);
@@ -151,11 +158,14 @@ export default function SocioApaePage() {
         return;
       }
 
-      setLastSubmitted({
+      const adesao: Adesao = {
         fullName: fullName.trim(),
         monthlyAmount: activeMonthlyAmount,
         paymentMethod,
-      });
+      };
+      setLastSubmitted(adesao);
+      // Mesma aba: depois de esperar o servidor, o navegador bloqueia aba nova.
+      window.location.assign(linkAdesao(adesao));
 
       if (summary?.adminMembers) {
         await fetchSummary();
@@ -648,6 +658,9 @@ export default function SocioApaePage() {
                     ? "Registrando sua adesão…"
                     : `Confirmar adesão de R$\u00a0${activeMonthlyAmount}/mês`}
                 </button>
+                <p className="mt-2 text-center text-sm text-suave">
+                  O WhatsApp da APAE abre em seguida, com a mensagem pronta.
+                </p>
                 <div role="status">
                   {lastSubmitted && (
                     <div className="mt-6 rounded-lg border border-linha bg-campo p-6 text-no-campo">
@@ -659,18 +672,16 @@ export default function SocioApaePage() {
                         {lastSubmitted.monthlyAmount
                           .toFixed(2)
                           .replace(".", ",")}
-                        /mês por {lastSubmitted.paymentMethod}. A secretaria vai
-                        entrar em contato pelo WhatsApp.
+                        /mês por {lastSubmitted.paymentMethod}. Se o WhatsApp
+                        não abriu, toque no botão abaixo.
                       </p>
                       <a
-                        href={`https://wa.me/${APAE_WHATSAPP_NUMBER}?text=${encodeURIComponent(
-                          `Olá, APAE de Cerquilho! Meu nome é ${lastSubmitted.fullName} e acabei de preencher minha adesão como Sócio Contribuinte no site (R$ ${lastSubmitted.monthlyAmount},00/mês via ${lastSubmitted.paymentMethod}).`,
-                        )}`}
+                        href={linkAdesao(lastSubmitted)}
                         target="_blank"
                         rel="noopener noreferrer"
                         className="mt-5 inline-block rounded-lg bg-sol px-5 py-3 font-bold text-no-sol transition-opacity hover:opacity-90"
                       >
-                        Confirmar no WhatsApp da APAE
+                        Abrir o WhatsApp da APAE
                       </a>
                     </div>
                   )}
