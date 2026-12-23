@@ -100,7 +100,6 @@ export async function getMembershipSummary(
   const publicMembers: PublicMemberItem[] = currentRows.map((row) => ({
     id: row.id,
     displayName: formatPublicDisplayName(row.fullName, row.showPublicName),
-    status: STATUS_FROM_PRISMA[row.status],
     createdAt: row.createdAt.toISOString(),
   }));
 
@@ -127,10 +126,10 @@ export async function getMembershipSummary(
   );
   const totalActiveMembers = activeRows.length;
   const totalRegisteredMembers = currentRows.length;
-  const estimatedMonthlyRevenue = activeRows.reduce(
-    (acc, r) => acc + r.monthlyAmount,
-    0,
-  );
+  // Só para a secretaria: com poucos sócios, a soma revela quanto cada um doa.
+  const estimatedMonthlyRevenue = includeAdminData
+    ? activeRows.reduce((acc, r) => acc + r.monthlyAmount, 0)
+    : undefined;
 
   return {
     memberGoal,
@@ -145,7 +144,7 @@ export async function getMembershipSummary(
 export async function createContributorMember(input: {
   fullName: string;
   whatsapp: string;
-  email?: string;
+  email: string;
   monthlyAmount: number;
   paymentMethod: PaymentMethodLabel;
   showPublicName: boolean;
@@ -156,7 +155,7 @@ export async function createContributorMember(input: {
     data: {
       fullName: input.fullName.trim(),
       whatsapp: input.whatsapp.trim(),
-      email: input.email?.trim() || null,
+      email: input.email.trim(),
       monthlyAmount: input.monthlyAmount,
       paymentMethod: PAYMENT_TO_PRISMA[input.paymentMethod],
       showPublicName: input.showPublicName,

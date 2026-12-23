@@ -12,11 +12,11 @@ export type MemberStatusLabel =
 export interface PublicMemberItem {
   id: string;
   displayName: string; 
-  status: MemberStatusLabel;
   createdAt: string;
 }
 
 export interface AdminMemberItem extends PublicMemberItem {
+  status: MemberStatusLabel;
   fullName: string;
   whatsapp: string;
   email: string | null;
@@ -37,7 +37,7 @@ export interface MembershipSummary {
   memberGoal: number;
   totalActiveMembers: number;
   totalRegisteredMembers: number;
-  estimatedMonthlyRevenue: number;
+  estimatedMonthlyRevenue?: number; // só com a sessão da secretaria
   publicMembers: PublicMemberItem[];
   adminMembers?: AdminMemberItem[]; 
   colaborador?: { nome: string; numero: number; admin: boolean };
