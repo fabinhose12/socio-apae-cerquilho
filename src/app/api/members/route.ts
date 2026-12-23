@@ -6,12 +6,13 @@ import {
   deactivateMember,
   deleteContributorMember,
   getMembershipSummary,
+  marcarMurchaAvisada,
   nomeCurto,
   renewMember,
   updateMemberGoal,
 } from "@/lib/db";
 import { EMAIL_REGEX } from "@/lib/contato";
-import { enviarConfirmacao, Socio } from "@/lib/email";
+import { enviarConfirmacao, enviarMurcha, Socio } from "@/lib/email";
 import { PaymentMethodLabel } from "@/types/member";
 
 const VALID_PAYMENT_METHODS: PaymentMethodLabel[] = [
@@ -34,6 +35,22 @@ async function confirmarAtivacao(socio: Socio): Promise<string> {
   } catch (error) {
     console.error("Erro ao enviar a confirmação:", error);
     return `${socio.fullName} está ativo, mas o e-mail de confirmação não saiu. Avise pelo WhatsApp.`;
+  }
+}
+
+/** Avisa quem perdeu o plano; se falhar, o disparo diário tenta de novo. */
+async function avisarMurcha(socio: Socio): Promise<string> {
+  const { email, fullName } = socio;
+  if (!email) {
+    return `${fullName} voltou para pendente, mas não tem e-mail cadastrado. Avise pelo WhatsApp.`;
+  }
+  try {
+    await enviarMurcha({ ...socio, email });
+    await marcarMurchaAvisada(socio.id);
+    return `${fullName} voltou para pendente e o aviso foi enviado para ${email}.`;
+  } catch (error) {
+    console.error("Erro ao avisar da flor murcha:", error);
+    return `${fullName} voltou para pendente, mas o e-mail não saiu. O sistema tenta de novo amanhã.`;
   }
 }
 
@@ -173,9 +190,10 @@ export async function PATCH(request: NextRequest) {
           id,
         );
       }
+      const notice = voltou ? await avisarMurcha(voltou) : JA_MUDOU;
       return NextResponse.json({
         ...(await getMembershipSummary(true)),
-        notice: voltou ? "O cadastro voltou para pendente." : JA_MUDOU,
+        notice,
       });
     }
 

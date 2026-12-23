@@ -1,13 +1,8 @@
 import nodemailer from "nodemailer";
 import { APAE_EMAIL, APAE_WHATSAPP_NUMBER } from "@/lib/contato";
-import { cenaPng, florPng, Humor, tracos } from "@/lib/margarida";
+import { especie, type Especie } from "@/lib/especies";
 import { paraCsv } from "@/lib/csv";
-import {
-  formatarDia,
-  linkWhatsapp,
-  PRAZO_DIAS,
-  somarDias,
-} from "@/lib/plano";
+import { formatarDia, linkWhatsapp, PRAZO_DIAS, somarDias } from "@/lib/plano";
 import { PaymentMethodLabel } from "@/types/member";
 
 export interface Socio {
@@ -19,6 +14,7 @@ export interface Socio {
   paymentMethod: PaymentMethodLabel;
   vencimento: Date | null;
   prazoFinal: Date | null;
+  murchas: number;
 }
 
 export interface Relatorio {
@@ -28,10 +24,11 @@ export interface Relatorio {
   falhas: Socio[];
 }
 
+type Humor = "feliz" | "sede" | "seca";
+
 interface Anexo {
   filename: string;
-  content: Buffer | string;
-  cid?: string;
+  content: string;
 }
 
 interface Grupo {
@@ -64,7 +61,7 @@ async function enviar(mensagem: {
   assunto: string;
   html: string;
   texto: string;
-  anexos: Anexo[];
+  anexos?: Anexo[];
 }) {
   const { SMTP_USER, SMTP_PASS, SMTP_HOST, SMTP_PORT } = process.env;
   if (!SMTP_USER || !SMTP_PASS) {
@@ -103,8 +100,11 @@ ${topo}
 </td></tr></table></td></tr></table></body></html>`;
 }
 
-const imagemTopo = (alt: string) =>
-  `<tr><td style="background:#1e3a8a;"><img src="cid:cena" width="600" alt="${alt}" style="display:block;width:100%;height:auto;border:0;"></td></tr>`;
+// Hospedadas no site: como anexo, alguns programas mostram a imagem só no fim do e-mail.
+const FLORES = `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL ?? "socio-apae-cerquilho.vercel.app"}/flores`;
+
+const imagemTopo = (flor: Especie, humor: Humor, alt: string) =>
+  `<tr><td style="background:#1e3a8a;"><img src="${FLORES}/${flor}-${humor}.jpg" width="600" alt="${alt}" style="display:block;width:100%;height:auto;border:0;"></td></tr>`;
 
 const titulo = (texto: string) =>
   `<h1 style="margin:0 0 16px;font-size:32px;line-height:1.15;color:#1e3a8a;">${texto}</h1>`;
@@ -117,22 +117,23 @@ export async function enviarConfirmacao(
   socio: Socio & { email: string; vencimento: Date },
 ) {
   const nome = primeiroNome(socio);
-  const { petalas } = tracos(socio.id);
   const vencimento = formatarDia(socio.vencimento);
+  const { nome: flor, sua, uma } = especie(socio.murchas);
+  // Quem perdeu o plano e voltou ganha outra flor.
+  const voltou = socio.murchas > 0;
+  const chamada = voltou
+    ? `${nome}, sua flor renasceu!`
+    : `${nome}, sua margarida abriu!`;
+  const abertura = voltou
+    ? "Que bom ter você de volta! A APAE de Cerquilho confirmou sua contribuição, e a flor que tinha murchado nasceu de novo."
+    : "A APAE de Cerquilho confirmou sua contribuição, e uma flor nova se abriu no nosso jardim.";
 
   await enviar({
     para: { name: socio.fullName, address: socio.email },
-    assunto: `${nome}, sua margarida abriu!`,
-    anexos: [
-      {
-        filename: "sua-margarida.png",
-        content: await cenaPng(socio.id, "feliz"),
-        cid: "cena",
-      },
-    ],
-    texto: `${nome}, sua margarida abriu!
+    assunto: chamada,
+    texto: `${chamada}
 
-A APAE de Cerquilho confirmou sua contribuição, e uma flor nova se abriu no nosso jardim. A sua tem ${petalas} pétalas.
+${abertura} ${voltou ? `Agora ela é ${uma}.` : "Ela é sua."}
 
 Contribuição: ${reais(socio.monthlyAmount)} por mês (${socio.paymentMethod})
 Próximo vencimento: ${vencimento}
@@ -140,10 +141,10 @@ Próximo vencimento: ${vencimento}
 No dia do vencimento, você recebe um lembrete por e-mail. Obrigado por cuidar deste jardim com a gente!`,
     html: layout(
       "A APAE de Cerquilho confirmou sua contribuição.",
-      imagemTopo("Sua margarida aberta e sorrindo"),
-      `${titulo(`${esc(nome)}, sua margarida abriu!`)}
-<p style="margin:0 0 16px;">A APAE de Cerquilho confirmou sua contribuição, e uma flor nova se abriu no nosso jardim.</p>
-<p style="margin:0 0 24px;">Esta é a sua. Ela tem <strong>${petalas} pétalas</strong> e vai aparecer sempre que a gente escrever para você.</p>
+      imagemTopo(flor, "feliz", `Ilustração: ${sua} em flor no jardim`),
+      `${titulo(esc(chamada))}
+<p style="margin:0 0 16px;">${abertura}</p>
+<p style="margin:0 0 24px;">${voltou ? `Agora ela é <strong>${uma}</strong>` : "Ela é <strong>sua</strong>"} e vai aparecer sempre que a gente escrever para você.</p>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#eef4fb;border-radius:8px;"><tr><td style="padding:18px 20px;">
 Contribuição: <strong>${reais(socio.monthlyAmount)} por mês</strong><br>Forma: <strong>${socio.paymentMethod}</strong><br>Próximo vencimento: <strong>${vencimento}</strong>
 </td></tr></table>
@@ -158,6 +159,7 @@ export async function enviarLembrete(
 ) {
   const nome = primeiroNome(socio);
   const prazo = formatarDia(prazoFinal);
+  const { nome: flor, sua } = especie(socio.murchas);
   const vencimento = formatarDia(socio.vencimento);
   const dias = Array.from({ length: PRAZO_DIAS }, (_, i) => {
     const dia = formatarDia(somarDias(prazoFinal, i + 1 - PRAZO_DIAS));
@@ -167,17 +169,10 @@ export async function enviarLembrete(
 
   await enviar({
     para: { name: socio.fullName, address: socio.email },
-    assunto: `${nome}, sua margarida está com sede`,
-    anexos: [
-      {
-        filename: "sua-margarida.png",
-        content: await cenaPng(socio.id, "sede"),
-        cid: "cena",
-      },
-    ],
-    texto: `${nome}, sua margarida está com sede
+    assunto: `${nome}, ${sua} está com sede`,
+    texto: `${nome}, ${sua} está com sede
 
-Seu plano de ${reais(socio.monthlyAmount)} por mês venceu em ${vencimento}. Para regar sua margarida, fale com a secretaria da APAE até ${prazo}.
+Seu plano de ${reais(socio.monthlyAmount)} por mês venceu em ${vencimento}. Para regar ${sua}, fale com a secretaria da APAE até ${prazo}.
 
 Renovando até essa data, você mantém sua flor e não precisa preencher a ficha de novo. O pagamento é combinado direto com a secretaria, não pelo site.
 
@@ -187,14 +182,59 @@ Endereço: Av. Brasil, 670 – Centro, Cerquilho – SP
 Já acertou com a secretaria? Então pode ignorar este aviso.`,
     html: layout(
       `Renove com a secretaria até ${prazo} e mantenha sua flor.`,
-      imagemTopo("Sua margarida com sede, ao lado de um regador"),
-      `${titulo(`${esc(nome)}, sua margarida está com sede`)}
+      imagemTopo(
+        flor,
+        "sede",
+        `Ilustração: ${sua} com sede, começando a se curvar`,
+      ),
+      `${titulo(`${esc(nome)}, ${sua} está com sede`)}
 <p style="margin:0 0 16px;">Seu plano de <strong>${reais(socio.monthlyAmount)} por mês</strong> venceu em ${vencimento}. Que tal regar sua flor e continuar ajudando a APAE?</p>
 <p style="margin:0 0 12px;">Você tem <strong>${PRAZO_DIAS} dias, até ${prazo}</strong>:</p>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>${dias}</tr></table>
-<p style="margin:20px 0 0;">Renovando até essa data, você mantém sua margarida e não precisa preencher a ficha de novo.</p>
+<p style="margin:20px 0 0;">Renovando até essa data, você mantém ${sua} e não precisa preencher a ficha de novo.</p>
 ${botao("Falar com a secretaria", linkWhatsapp(APAE_WHATSAPP_NUMBER, `Olá, APAE de Cerquilho! Meu nome é ${socio.fullName} e quero renovar meu plano de Sócio Contribuinte (R$ ${socio.monthlyAmount},00/mês).`))}
 <p style="margin:24px 0 0;font-size:15px;color:#4a5670;">O pagamento é combinado direto com a secretaria, não pelo site. Já acertou? Então pode ignorar este aviso.</p>`,
+    ),
+  });
+}
+
+export async function enviarMurcha(socio: Socio & { email: string }) {
+  const nome = primeiroNome(socio);
+  // `murchas` já conta esta perda: a flor que murchou é a anterior.
+  const { nome: flor, sua } = especie(Math.max(socio.murchas - 1, 0));
+  const chamada = `${nome}, ${sua} murchou`;
+  const whatsapp = linkWhatsapp(
+    APAE_WHATSAPP_NUMBER,
+    `Olá, APAE de Cerquilho! Meu nome é ${socio.fullName} e quero regar minha flor: vamos retomar meu plano de Sócio Contribuinte (R$ ${socio.monthlyAmount},00/mês)?`,
+  );
+
+  await enviar({
+    para: { name: socio.fullName, address: socio.email },
+    assunto: `${chamada}, mas ainda pode ser regada`,
+    texto: `${chamada}, mas ainda pode ser regada
+
+Seu plano de ${reais(socio.monthlyAmount)} por mês não está mais ativo. Obrigado por todo o cuidado que você já teve com a APAE de Cerquilho.
+
+A raiz continua viva. Se você voltar, sua flor renasce no nosso jardim como uma flor diferente.
+
+Para regar sua flor, fale com a secretaria. Não precisa preencher a ficha de novo.
+
+WhatsApp: (15) 99637-9606
+Endereço: Av. Brasil, 670 – Centro, Cerquilho – SP
+
+Acha que foi engano? Fale com a secretaria.`,
+    html: layout(
+      "A raiz continua viva. Se você voltar, ela renasce diferente.",
+      imagemTopo(
+        flor,
+        "seca",
+        `Ilustração: ${sua} murcha, com um broto verde nascendo ao lado`,
+      ),
+      `${titulo(`${esc(chamada)}, mas ainda pode ser regada`)}
+<p style="margin:0 0 16px;">Seu plano de <strong>${reais(socio.monthlyAmount)} por mês</strong> não está mais ativo. Obrigado por todo o cuidado que você já teve com a APAE de Cerquilho.</p>
+<p style="margin:0;">A raiz continua viva. Se você voltar, sua flor renasce no nosso jardim <strong>como uma flor diferente</strong>.</p>
+${botao("Regar minha flor", whatsapp)}
+<p style="margin:24px 0 0;font-size:15px;color:#4a5670;">O botão abre o WhatsApp da secretaria, e você não precisa preencher a ficha de novo. Acha que foi engano? Fale com a gente por lá.</p>`,
     ),
   });
 }
@@ -227,8 +267,9 @@ export async function enviarRelatorio(relatorio: Relatorio, dia: Date) {
       detalhe: (s) => `Vence em ${formatarDia(s.vencimento!)}.`,
     },
     {
-      nome: "Perderam a margarida",
-      explicacao: "O prazo acabou. Para voltar, precisam preencher a ficha.",
+      nome: "A flor murchou",
+      explicacao:
+        "O prazo acabou, e o aviso vai por e-mail a quem tem cadastro. Se a pessoa voltar, clique em Reativar sócio no painel.",
       humor: "seca",
       socios: relatorio.encerrados,
       detalhe: (s) => `O prazo terminou em ${formatarDia(s.prazoFinal!)}.`,
@@ -239,7 +280,7 @@ export async function enviarRelatorio(relatorio: Relatorio, dia: Date) {
   await enviarJardim({
     assunto: `Jardim da APAE em ${data}: ${comGente.map((g) => `${g.nome.toLowerCase()} (${g.socios.length})`).join(", ")}`,
     titulo: "Como está o jardim hoje",
-    abertura: `Situação dos planos em ${data}. Recebeu o pagamento? Clique em Renovar na Área da Secretaria do site, e a margarida continua aberta.`,
+    abertura: `Situação dos planos em ${data}. Recebeu o pagamento? Clique em Renovar na Área da Secretaria do site, e a flor continua aberta.`,
     comSede: relatorio.comSede.length + relatorio.falhas.length > 0,
     grupos: comGente,
   });
@@ -262,22 +303,22 @@ export async function enviarRelatorioMensal(
     {
       nome: "Não renovaram",
       explicacao:
-        "Perderam a margarida nos últimos 90 dias e não voltaram. São os melhores contatos para reconquistar.",
+        "A flor deles murchou nos últimos 90 dias e não voltaram. São os melhores contatos para reconquistar.",
       humor: "seca",
       socios: relatorio.naoRenovaram,
       detalhe: (s) => `O prazo terminou em ${formatarDia(s.prazoFinal!)}.`,
       mensagem: (s) =>
-        `${ola(s)} Sua ajuda fez diferença para a gente, e sentimos falta da sua margarida no nosso jardim. Quer voltar a contribuir? A gente cuida de tudo por aqui.`,
+        `${ola(s)} Sua ajuda fez diferença para a gente, e sentimos falta de você no nosso jardim. Sua flor murchou, mas ainda pode ser regada. Quer voltar a contribuir? A gente cuida de tudo por aqui.`,
     },
     {
       nome: "Vencidos, ainda no prazo",
-      explicacao: `Ainda dá tempo de renovar sem perder a margarida.`,
+      explicacao: `Ainda dá tempo de renovar sem perder a flor.`,
       humor: "sede",
       socios: relatorio.vencidos,
       detalhe: (s) =>
         `Venceu em ${formatarDia(s.vencimento!)}${s.prazoFinal ? `, renova até ${formatarDia(s.prazoFinal)}` : ". O lembrete por e-mail ainda não saiu"}.`,
       mensagem: (s) =>
-        `${ola(s)} Seu ${plano(s)} venceu em ${formatarDia(s.vencimento!)}.${s.prazoFinal ? ` Renovando até ${formatarDia(s.prazoFinal)}, você mantém sua margarida.` : ""} Vamos renovar?`,
+        `${ola(s)} Seu ${plano(s)} venceu em ${formatarDia(s.vencimento!)}.${s.prazoFinal ? ` Renovando até ${formatarDia(s.prazoFinal)}, você mantém ${especie(s.murchas).sua}.` : ""} Vamos renovar?`,
     },
     {
       nome: "Vencem nos próximos 30 dias",
@@ -340,7 +381,6 @@ export async function enviarRecuperacao(link: string, email: string) {
   await enviar({
     para: { name: "Área da Secretaria", address: email },
     assunto: "Trocar a senha da Área da Secretaria",
-    anexos: [],
     texto: `Trocar a senha da Área da Secretaria
 
 Alguém pediu uma nova senha para o painel do site. Para criar a senha, abra este link em até 1 hora:
@@ -363,7 +403,6 @@ export async function enviarConvite(link: string, email: string, nome: string) {
   await enviar({
     para: { name: nome, address: email },
     assunto: "Seu acesso ao painel da APAE de Cerquilho",
-    anexos: [],
     texto: `${nome}, você ganhou acesso ao painel
 
 Crie sua senha pessoal neste link em até 48 horas:
@@ -392,26 +431,11 @@ async function enviarJardim(relatorio: {
   anexos?: Anexo[];
 }) {
   const { grupos, comSede } = relatorio;
-  const humores = [...new Set(grupos.map((g) => g.humor))];
 
   await enviar({
     para: { name: "Secretaria da APAE de Cerquilho", address: APAE_EMAIL },
     assunto: relatorio.assunto,
-    anexos: [
-      {
-        filename: "jardim.png",
-        content: await cenaPng("relatorio", comSede ? "sede" : "feliz"),
-        cid: "cena",
-      },
-      ...(await Promise.all(
-        humores.map(async (humor) => ({
-          filename: `margarida-${humor}.png`,
-          content: await florPng("relatorio", humor),
-          cid: humor,
-        })),
-      )),
-      ...(relatorio.anexos ?? []),
-    ],
+    anexos: relatorio.anexos,
     texto: `${relatorio.titulo}\n\n${relatorio.abertura}\n\n${grupos
       .map(
         (g) =>
@@ -421,9 +445,9 @@ async function enviarJardim(relatorio: {
     html: layout(
       relatorio.abertura,
       imagemTopo(
-        comSede
-          ? "Uma margarida com sede, ao lado de um regador"
-          : "Uma margarida aberta e sorrindo",
+        "margarida",
+        comSede ? "sede" : "feliz",
+        comSede ? "Uma margarida com sede" : "Uma margarida aberta no jardim",
       ),
       `${titulo(relatorio.titulo)}
 <p style="margin:0;">${relatorio.abertura}</p>
@@ -437,7 +461,7 @@ ${grupos
       .map(
         (
           s,
-        ) => `<tr><td width="60" valign="top" style="padding:14px 0;border-top:1px solid #c3cfe2;"><img src="cid:${g.humor}" width="48" height="48" alt="" style="display:block;border:0;"></td>
+        ) => `<tr><td width="60" valign="top" style="padding:14px 0;border-top:1px solid #c3cfe2;"><img src="${FLORES}/icone-${g.humor}.jpg" width="48" height="48" alt="" style="display:block;border:0;border-radius:8px;"></td>
 <td style="padding:14px 0;border-top:1px solid #c3cfe2;font-size:15px;line-height:1.5;"><strong style="font-size:17px;">${esc(s.fullName)}</strong><br><a href="${linkWhatsapp(s.whatsapp)}" style="color:#1e3a8a;">${esc(s.whatsapp)}</a>, ${reais(s.monthlyAmount)}/mês por ${s.paymentMethod}<br>${esc(g.detalhe(s))}${g.mensagem ? `<br><a href="${esc(linkWhatsapp(s.whatsapp, g.mensagem(s)))}" style="color:#1e3a8a;font-weight:bold;">Chamar com mensagem pronta</a>` : ""}</td></tr>`,
       )
       .join("")}</table>`,

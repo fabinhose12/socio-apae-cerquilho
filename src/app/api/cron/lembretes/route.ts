@@ -5,13 +5,16 @@ import {
   iniciarPrazo,
   listarAVencer,
   listarComSede,
+  listarMurchasSemAviso,
   listarNaoRenovaram,
   listarParaLembrar,
+  marcarMurchaAvisada,
   registrarRelatorioMensal,
   ultimoRelatorioMensal,
 } from "@/lib/db";
 import {
   enviarLembrete,
+  enviarMurcha,
   enviarRelatorio,
   enviarRelatorioMensal,
   Socio,
@@ -54,6 +57,16 @@ export async function GET(request: NextRequest) {
       } catch (error) {
         console.error(`Falha no lembrete do sócio ${socio.id}:`, error);
         falhas.push(socio);
+      }
+    }
+
+    // Inclui os avisos que falharam nos dias anteriores.
+    for (const socio of await listarMurchasSemAviso(dia)) {
+      try {
+        await enviarMurcha({ ...socio, email: socio.email! });
+        await marcarMurchaAvisada(socio.id);
+      } catch (error) {
+        console.error(`Falha no aviso ao sócio ${socio.id}:`, error);
       }
     }
 

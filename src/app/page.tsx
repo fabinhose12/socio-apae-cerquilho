@@ -901,26 +901,26 @@ export default function SocioApaePage() {
                                   Renovar
                                 </button>
                               )}
-                              {m.status !== "Plano Encerrado" && (
-                                <button
-                                  type="button"
-                                  disabled={adminBusy}
-                                  onClick={() =>
-                                    setConfirmando({
-                                      acao:
-                                        m.status === "Aguardando Contato"
-                                          ? "activate"
-                                          : "deactivate",
-                                      socio: m,
-                                    })
-                                  }
-                                  className={`px-3 py-2 ${m.status === "Aguardando Contato" ? primaryBtn : outlineBtn}`}
-                                >
-                                  {m.status === "Aguardando Contato"
-                                    ? "Ativar sócio"
-                                    : "Voltar para pendente"}
-                                </button>
-                              )}
+                              <button
+                                type="button"
+                                disabled={adminBusy}
+                                onClick={() =>
+                                  setConfirmando({
+                                    acao:
+                                      m.status === "Contribuinte Ativo"
+                                        ? "deactivate"
+                                        : "activate",
+                                    socio: m,
+                                  })
+                                }
+                                className={`px-3 py-2 ${m.status === "Contribuinte Ativo" ? outlineBtn : primaryBtn}`}
+                              >
+                                {m.status === "Contribuinte Ativo"
+                                  ? "Voltar para pendente"
+                                  : m.status === "Plano Encerrado"
+                                    ? "Reativar sócio"
+                                    : "Ativar sócio"}
+                              </button>
                               <button
                                 type="button"
                                 onClick={() => handleDeleteMember(m.id)}
