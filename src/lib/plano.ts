@@ -10,6 +10,18 @@ export function hoje(agora = new Date()): Date {
   );
 }
 
+/** O mensal sai no dia 1º; se falhar, tenta de novo nos dias seguintes. */
+export function relatorioMensalPendente(dia: Date, ultimo: Date): boolean {
+  return ultimo < new Date(Date.UTC(dia.getUTCFullYear(), dia.getUTCMonth(), 1));
+}
+
+/** Link do WhatsApp; aceita o número com ou sem o 55. */
+export function linkWhatsapp(numero: string, mensagem?: string): string {
+  const digitos = numero.replace(/\D/g, "");
+  const texto = mensagem ? `?text=${encodeURIComponent(mensagem)}` : "";
+  return `https://wa.me/${digitos.length > 11 ? digitos : `55${digitos}`}${texto}`;
+}
+
 export function somarDias(data: Date, dias: number): Date {
   const nova = new Date(data);
   nova.setUTCDate(nova.getUTCDate() + dias);

@@ -1,7 +1,13 @@
 import nodemailer from "nodemailer";
 import { APAE_EMAIL, APAE_WHATSAPP_NUMBER } from "@/lib/contato";
 import { cenaPng, florPng, Humor, tracos } from "@/lib/margarida";
-import { formatarDia, PRAZO_DIAS, somarDias } from "@/lib/plano";
+import { paraCsv } from "@/lib/csv";
+import {
+  formatarDia,
+  linkWhatsapp,
+  PRAZO_DIAS,
+  somarDias,
+} from "@/lib/plano";
 import { PaymentMethodLabel } from "@/types/member";
 
 export interface Socio {
@@ -24,8 +30,18 @@ export interface Relatorio {
 
 interface Anexo {
   filename: string;
-  content: Buffer;
-  cid: string;
+  content: Buffer | string;
+  cid?: string;
+}
+
+interface Grupo {
+  nome: string;
+  explicacao: string;
+  humor: Humor;
+  socios: Socio[];
+  detalhe: (s: Socio) => string;
+  /** Mensagem pronta para a secretaria enviar pelo WhatsApp. */
+  mensagem?: (s: Socio) => string;
 }
 
 const FONTE = "font-family:Figtree,'Segoe UI',Helvetica,Arial,sans-serif;";
@@ -48,7 +64,7 @@ async function enviar(mensagem: {
   assunto: string;
   html: string;
   texto: string;
-  imagens: Anexo[];
+  anexos: Anexo[];
 }) {
   const { SMTP_USER, SMTP_PASS, SMTP_HOST, SMTP_PORT } = process.env;
   if (!SMTP_USER || !SMTP_PASS) {
@@ -69,7 +85,7 @@ async function enviar(mensagem: {
       subject: mensagem.assunto,
       html: mensagem.html,
       text: mensagem.texto,
-      attachments: mensagem.imagens,
+      attachments: mensagem.anexos,
     });
 }
 
@@ -93,8 +109,7 @@ const imagemTopo = (alt: string) =>
 const titulo = (texto: string) =>
   `<h1 style="margin:0 0 16px;font-size:32px;line-height:1.15;color:#1e3a8a;">${texto}</h1>`;
 
-function botaoWhatsapp(rotulo: string, mensagem: string): string {
-  const url = `https://wa.me/${APAE_WHATSAPP_NUMBER}?text=${encodeURIComponent(mensagem)}`;
+function botao(rotulo: string, url: string): string {
   return `<table role="presentation" cellpadding="0" cellspacing="0" style="margin:28px 0 0;"><tr><td style="background:#ffc83d;border-radius:8px;"><a href="${esc(url)}" style="display:inline-block;padding:15px 24px;font-weight:bold;color:#14213d;text-decoration:none;">${rotulo}</a></td></tr></table>`;
 }
 
@@ -108,7 +123,7 @@ export async function enviarConfirmacao(
   await enviar({
     para: { name: socio.fullName, address: socio.email },
     assunto: `${nome}, sua margarida abriu!`,
-    imagens: [
+    anexos: [
       {
         filename: "sua-margarida.png",
         content: await cenaPng(socio.id, "feliz"),
@@ -153,7 +168,7 @@ export async function enviarLembrete(
   await enviar({
     para: { name: socio.fullName, address: socio.email },
     assunto: `${nome}, sua margarida está com sede`,
-    imagens: [
+    anexos: [
       {
         filename: "sua-margarida.png",
         content: await cenaPng(socio.id, "sede"),
@@ -178,7 +193,7 @@ Já acertou com a secretaria? Então pode ignorar este aviso.`,
 <p style="margin:0 0 12px;">Você tem <strong>${PRAZO_DIAS} dias, até ${prazo}</strong>:</p>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>${dias}</tr></table>
 <p style="margin:20px 0 0;">Renovando até essa data, você mantém sua margarida e não precisa preencher a ficha de novo.</p>
-${botaoWhatsapp("Falar com a secretaria", `Olá, APAE de Cerquilho! Meu nome é ${socio.fullName} e quero renovar meu plano de Sócio Contribuinte (R$ ${socio.monthlyAmount},00/mês).`)}
+${botao("Falar com a secretaria", linkWhatsapp(APAE_WHATSAPP_NUMBER, `Olá, APAE de Cerquilho! Meu nome é ${socio.fullName} e quero renovar meu plano de Sócio Contribuinte (R$ ${socio.monthlyAmount},00/mês).`))}
 <p style="margin:24px 0 0;font-size:15px;color:#4a5670;">O pagamento é combinado direto com a secretaria, não pelo site. Já acertou? Então pode ignorar este aviso.</p>`,
     ),
   });
@@ -186,13 +201,7 @@ ${botaoWhatsapp("Falar com a secretaria", `Olá, APAE de Cerquilho! Meu nome é 
 
 export async function enviarRelatorio(relatorio: Relatorio, dia: Date) {
   const data = formatarDia(dia);
-  const grupos: {
-    nome: string;
-    explicacao: string;
-    humor: Humor;
-    socios: Socio[];
-    detalhe: (s: Socio) => string;
-  }[] = [
+  const grupos: Grupo[] = [
     {
       nome: "Com sede",
       explicacao: `Planos vencidos, dentro dos ${PRAZO_DIAS} dias para renovar.`,
@@ -226,16 +235,149 @@ export async function enviarRelatorio(relatorio: Relatorio, dia: Date) {
     },
   ];
   const comGente = grupos.filter((g) => g.socios.length > 0);
-  const alguemComSede = relatorio.comSede.length + relatorio.falhas.length > 0;
-  const humores = [...new Set(comGente.map((g) => g.humor))];
+
+  await enviarJardim({
+    assunto: `Jardim da APAE em ${data}: ${comGente.map((g) => `${g.nome.toLowerCase()} (${g.socios.length})`).join(", ")}`,
+    titulo: "Como está o jardim hoje",
+    abertura: `Situação dos planos em ${data}. Recebeu o pagamento? Clique em Renovar na Área da Secretaria do site, e a margarida continua aberta.`,
+    comSede: relatorio.comSede.length + relatorio.falhas.length > 0,
+    grupos: comGente,
+  });
+}
+
+export async function enviarRelatorioMensal(
+  relatorio: { aVencer: Socio[]; vencidos: Socio[]; naoRenovaram: Socio[] },
+  dia: Date,
+) {
+  const mes = dia.toLocaleDateString("pt-BR", {
+    month: "long",
+    year: "numeric",
+    timeZone: "UTC",
+  });
+  const ola = (s: Socio) =>
+    `Olá, ${primeiroNome(s)}! Aqui é da secretaria da APAE de Cerquilho.`;
+  const plano = (s: Socio) =>
+    `plano de Sócio Contribuinte (${reais(s.monthlyAmount)}/mês)`;
+  const grupos: Grupo[] = [
+    {
+      nome: "Não renovaram",
+      explicacao:
+        "Perderam a margarida nos últimos 90 dias e não voltaram. São os melhores contatos para reconquistar.",
+      humor: "seca",
+      socios: relatorio.naoRenovaram,
+      detalhe: (s) => `O prazo terminou em ${formatarDia(s.prazoFinal!)}.`,
+      mensagem: (s) =>
+        `${ola(s)} Sua ajuda fez diferença para a gente, e sentimos falta da sua margarida no nosso jardim. Quer voltar a contribuir? A gente cuida de tudo por aqui.`,
+    },
+    {
+      nome: "Vencidos, ainda no prazo",
+      explicacao: `Ainda dá tempo de renovar sem perder a margarida.`,
+      humor: "sede",
+      socios: relatorio.vencidos,
+      detalhe: (s) =>
+        `Venceu em ${formatarDia(s.vencimento!)}${s.prazoFinal ? `, renova até ${formatarDia(s.prazoFinal)}` : ". O lembrete por e-mail ainda não saiu"}.`,
+      mensagem: (s) =>
+        `${ola(s)} Seu ${plano(s)} venceu em ${formatarDia(s.vencimento!)}.${s.prazoFinal ? ` Renovando até ${formatarDia(s.prazoFinal)}, você mantém sua margarida.` : ""} Vamos renovar?`,
+    },
+    {
+      nome: "Vencem nos próximos 30 dias",
+      explicacao: "O lembrete por e-mail sai no dia do vencimento.",
+      humor: "feliz",
+      socios: relatorio.aVencer,
+      detalhe: (s) =>
+        `Vence em ${formatarDia(s.vencimento!)}.${s.email ? "" : " Sem e-mail cadastrado: avise pelo WhatsApp."}`,
+      mensagem: (s) =>
+        `${ola(s)} Obrigado por contribuir com a gente! Seu ${plano(s)} vence em ${formatarDia(s.vencimento!)}. Podemos deixar a renovação combinada?`,
+    },
+  ];
+  const comGente = grupos.filter((g) => g.socios.length > 0);
+
+  await enviarJardim({
+    assunto: `Relatório mensal do jardim da APAE: ${mes}`,
+    titulo: `O jardim em ${mes}`,
+    abertura: comGente.length
+      ? "Estes são os contatos do mês. Cada um tem uma mensagem pronta para o WhatsApp, e a lista completa está na planilha em anexo."
+      : "Nenhum plano está para vencer, e ninguém deixou de renovar. Não há contatos para fazer este mês.",
+    comSede: relatorio.vencidos.length > 0,
+    grupos: comGente,
+    anexos: comGente.length
+      ? [
+          {
+            filename: `contatos-${dia.toISOString().slice(0, 7)}.csv`,
+            content: paraCsv([
+              [
+                "Situação",
+                "Nome",
+                "WhatsApp",
+                "E-mail",
+                "Valor mensal",
+                "Forma",
+                "Vencimento",
+                "Prazo final",
+                "Conversa pronta",
+              ],
+              ...comGente.flatMap((g) =>
+                g.socios.map((s) => [
+                  g.nome,
+                  s.fullName,
+                  s.whatsapp,
+                  s.email ?? "",
+                  String(s.monthlyAmount),
+                  s.paymentMethod,
+                  s.vencimento ? formatarDia(s.vencimento) : "",
+                  s.prazoFinal ? formatarDia(s.prazoFinal) : "",
+                  linkWhatsapp(s.whatsapp, g.mensagem!(s)),
+                ]),
+              ),
+            ]),
+          },
+        ]
+      : [],
+  });
+}
+
+export async function enviarRecuperacao(link: string) {
+  await enviar({
+    para: { name: "Secretaria da APAE de Cerquilho", address: APAE_EMAIL },
+    assunto: "Trocar a senha da Área da Secretaria",
+    anexos: [],
+    texto: `Trocar a senha da Área da Secretaria
+
+Alguém pediu uma nova senha para o painel do site. Para criar a senha, abra este link em até 1 hora:
+
+${link}
+
+O link funciona uma única vez. Se ninguém da secretaria pediu, ignore este e-mail: a senha atual continua valendo.`,
+    html: layout(
+      "O link vale por 1 hora e funciona uma única vez.",
+      "",
+      `${titulo("Trocar a senha da secretaria")}
+<p style="margin:0;">Alguém pediu uma nova senha para o painel do site. O link vale por <strong>1 hora</strong> e funciona uma única vez.</p>
+${botao("Criar nova senha", link)}
+<p style="margin:24px 0 0;font-size:15px;color:#4a5670;">Se ninguém da secretaria pediu, ignore este e-mail: a senha atual continua valendo.</p>`,
+    ),
+  });
+}
+
+/** E-mail para a secretaria com os sócios separados por situação. */
+async function enviarJardim(relatorio: {
+  assunto: string;
+  titulo: string;
+  abertura: string;
+  comSede: boolean;
+  grupos: Grupo[];
+  anexos?: Anexo[];
+}) {
+  const { grupos, comSede } = relatorio;
+  const humores = [...new Set(grupos.map((g) => g.humor))];
 
   await enviar({
     para: { name: "Secretaria da APAE de Cerquilho", address: APAE_EMAIL },
-    assunto: `Jardim da APAE em ${data}: ${comGente.map((g) => `${g.nome.toLowerCase()} (${g.socios.length})`).join(", ")}`,
-    imagens: [
+    assunto: relatorio.assunto,
+    anexos: [
       {
         filename: "jardim.png",
-        content: await cenaPng("relatorio", alguemComSede ? "sede" : "feliz"),
+        content: await cenaPng("relatorio", comSede ? "sede" : "feliz"),
         cid: "cena",
       },
       ...(await Promise.all(
@@ -245,25 +387,24 @@ export async function enviarRelatorio(relatorio: Relatorio, dia: Date) {
           cid: humor,
         })),
       )),
+      ...(relatorio.anexos ?? []),
     ],
-    texto: `Como está o jardim em ${data}\n\n${comGente
+    texto: `${relatorio.titulo}\n\n${relatorio.abertura}\n\n${grupos
       .map(
         (g) =>
           `${g.nome} (${g.socios.length})\n${g.explicacao}\n${g.socios.map((s) => `- ${s.fullName}, ${s.whatsapp}, ${reais(s.monthlyAmount)}/mês por ${s.paymentMethod}. ${g.detalhe(s)}`).join("\n")}`,
       )
-      .join("\n\n")}
-
-Recebeu o pagamento? Clique em "Renovar" na Área da Secretaria do site.`,
+      .join("\n\n")}`,
     html: layout(
-      `Situação dos planos em ${data}.`,
+      relatorio.abertura,
       imagemTopo(
-        alguemComSede
+        comSede
           ? "Uma margarida com sede, ao lado de um regador"
           : "Uma margarida aberta e sorrindo",
       ),
-      `${titulo("Como está o jardim hoje")}
-<p style="margin:0;">Situação dos planos em ${data}. Recebeu o pagamento? Clique em <strong>Renovar</strong> na Área da Secretaria do site, e a margarida continua aberta.</p>
-${comGente
+      `${titulo(relatorio.titulo)}
+<p style="margin:0;">${relatorio.abertura}</p>
+${grupos
   .map(
     (
       g,
@@ -274,7 +415,7 @@ ${comGente
         (
           s,
         ) => `<tr><td width="60" valign="top" style="padding:14px 0;border-top:1px solid #c3cfe2;"><img src="cid:${g.humor}" width="48" height="48" alt="" style="display:block;border:0;"></td>
-<td style="padding:14px 0;border-top:1px solid #c3cfe2;font-size:15px;line-height:1.5;"><strong style="font-size:17px;">${esc(s.fullName)}</strong><br><a href="https://wa.me/55${s.whatsapp.replace(/\D/g, "")}" style="color:#1e3a8a;">${esc(s.whatsapp)}</a>, ${reais(s.monthlyAmount)}/mês por ${s.paymentMethod}<br>${esc(g.detalhe(s))}</td></tr>`,
+<td style="padding:14px 0;border-top:1px solid #c3cfe2;font-size:15px;line-height:1.5;"><strong style="font-size:17px;">${esc(s.fullName)}</strong><br><a href="${linkWhatsapp(s.whatsapp)}" style="color:#1e3a8a;">${esc(s.whatsapp)}</a>, ${reais(s.monthlyAmount)}/mês por ${s.paymentMethod}<br>${esc(g.detalhe(s))}${g.mensagem ? `<br><a href="${esc(linkWhatsapp(s.whatsapp, g.mensagem(s)))}" style="color:#1e3a8a;font-weight:bold;">Chamar com mensagem pronta</a>` : ""}</td></tr>`,
       )
       .join("")}</table>`,
   )
