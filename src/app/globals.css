@@ -1,19 +1,107 @@
 @import "tailwindcss";
 
+@theme {
+  --font-sans: var(--font-figtree), system-ui, sans-serif;
+  --font-titulo: var(--font-gabarito), system-ui, sans-serif;
+
+  --color-papel: #ffffff;
+  --color-nevoa: #eef4fb;
+  --color-tinta: #14213d;
+  --color-suave: #4a5670;
+  --color-titulo: #1e3a8a;
+  --color-linha: #c3cfe2;
+  --color-borda-campo: #7484a0;
+
+  --color-ceu: #1e3a8a;
+  --color-no-ceu: #ffffff;
+  --color-campo: #1b6640;
+  --color-no-campo: #ffffff;
+  --color-sol: #ffc83d;
+  --color-no-sol: #14213d;
+  --color-acao: #1e3a8a;
+  --color-acao-forte: #152a66;
+  --color-no-acao: #ffffff;
+  --color-perigo: #b42318;
+
+  --color-petala: #ffffff;
+  --color-petala-sombra: #c9d8f0;
+  --color-miolo: #ffc83d;
+  --color-miolo-sombra: #e39a12;
+  --color-caule: #6cc08b;
+}
+
+/* Alto contraste: só os tokens mudam, os componentes ficam iguais. */
+[data-contraste="alto"] {
+  color-scheme: dark;
+  --color-papel: #000000;
+  --color-nevoa: #000000;
+  --color-tinta: #fde047;
+  --color-suave: #fef08a;
+  --color-titulo: #fde047;
+  --color-linha: #facc15;
+  --color-borda-campo: #facc15;
+  --color-ceu: #000000;
+  --color-no-ceu: #fde047;
+  --color-campo: #000000;
+  --color-no-campo: #fde047;
+  --color-sol: #facc15;
+  --color-no-sol: #000000;
+  --color-acao: #facc15;
+  --color-acao-forte: #fde047;
+  --color-no-acao: #000000;
+  --color-perigo: #fca5a5;
+  --color-petala: #fde047;
+  --color-petala-sombra: #a16207;
+  --color-miolo: #000000;
+  --color-miolo-sombra: #000000;
+  --color-caule: #ca8a04;
+}
+
 @layer base {
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-titulo);
+    text-wrap: balance;
+  }
+
+  button,
+  a,
+  label {
+    touch-action: manipulation;
+  }
+
+  button:not(:disabled) {
+    cursor: pointer;
+  }
+
+  /* Anel duplo: visível sobre fundo claro, azul, verde ou amarelo. */
+  :focus-visible,
+  label:has(:focus-visible) {
+    outline: 3px solid #14213d;
+    outline-offset: 2px;
+    box-shadow: 0 0 0 7px #ffffff;
+  }
+
+  [data-contraste="alto"] :focus-visible,
+  [data-contraste="alto"] label:has(:focus-visible) {
+    outline-color: #ffffff;
+    box-shadow: 0 0 0 7px #000000;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
   html {
     scroll-behavior: smooth;
-    font-size: 16px;
   }
 
-  body {
-    background-color: #f8fafc;
-    color: #0f172a;
-    -webkit-font-smoothing: antialiased;
+  .desabrochar {
+    animation: desabrochar 1.1s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
   }
 
-  :focus-visible {
-    outline: 3px solid #0f766e;
-    outline-offset: 2px;
+  @keyframes desabrochar {
+    from {
+      transform: scale(0.35) rotate(-40deg);
+    }
   }
 }
