@@ -31,8 +31,10 @@ model CampaignConfig {
 // Uma linha por troca: a mais recente é a senha atual.
 model SenhaAdmin {
   id              String   @id @default(cuid())
+  numero          Int      @unique @default(autoincrement()) // ID mostrado no painel
   hash            String
   nomeColaborador String
+  email           String? // caixa que recebeu o link usado na troca
   trocadaEm       DateTime @default(now())
 
   @@index([trocadaEm(sort: Desc)])
@@ -40,6 +42,7 @@ model SenhaAdmin {
 
 model RecuperacaoSenha {
   tokenHash String   @id
+  email     String?
   expiraEm  DateTime
 }
 

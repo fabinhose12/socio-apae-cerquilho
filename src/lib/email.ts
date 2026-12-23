@@ -336,9 +336,9 @@ export async function enviarRelatorioMensal(
   });
 }
 
-export async function enviarRecuperacao(link: string) {
+export async function enviarRecuperacao(link: string, email: string) {
   await enviar({
-    para: { name: "Secretaria da APAE de Cerquilho", address: APAE_EMAIL },
+    para: { name: "Área da Secretaria", address: email },
     assunto: "Trocar a senha da Área da Secretaria",
     anexos: [],
     texto: `Trocar a senha da Área da Secretaria

@@ -2,33 +2,38 @@ import { NextRequest, NextResponse } from "next/server";
 import {
   cancelarRecuperacao,
   criarRecuperacao,
+  podeRecuperar,
   redefinirSenha,
 } from "@/lib/admin";
-import { APAE_EMAIL, SENHA_MINIMA } from "@/lib/contato";
+import { SENHA_MINIMA } from "@/lib/contato";
 import { enviarRecuperacao } from "@/lib/email";
 
-/** "Esqueci a senha": o link vai sempre, e só, para o e-mail oficial da APAE. */
+/** "Esqueci a senha": o link só vai para e-mails autorizados. */
 export async function POST(request: NextRequest) {
   try {
-    const token = await criarRecuperacao();
-    if (!token) {
-      return NextResponse.json(
-        { error: `Já enviamos links há pouco. Procure em ${APAE_EMAIL}, inclusive no spam.` },
-        { status: 429 },
-      );
-    }
+    const body = await request.json();
+    const email = String(body.email || "")
+      .trim()
+      .toLowerCase();
+    // Resposta igual para todos: não revela quais e-mails são autorizados.
+    const resposta = NextResponse.json({
+      notice:
+        "Se este e-mail for autorizado, o link chega em instantes e vale por 1 hora. Se não aparecer, olhe o spam.",
+    });
+    if (!podeRecuperar(email)) return resposta;
+    const token = await criarRecuperacao(email);
+    if (!token) return resposta; // no limite, os links já enviados ainda valem
+
     const producao = process.env.VERCEL_PROJECT_PRODUCTION_URL;
     const site = producao ? `https://${producao}` : request.nextUrl.origin;
     try {
       // Depois do "#", o token não vai para os registros do servidor.
-      await enviarRecuperacao(`${site}/redefinir-senha#${token}`);
+      await enviarRecuperacao(`${site}/redefinir-senha#${token}`, email);
     } catch (error) {
       await cancelarRecuperacao(token);
       throw error;
     }
-    return NextResponse.json({
-      notice: `Enviamos um link para ${APAE_EMAIL}. Ele vale por 1 hora. Se não aparecer, olhe o spam.`,
-    });
+    return resposta;
   } catch (error) {
     console.error("Erro ao enviar a recuperação de senha:", error);
     return NextResponse.json(
@@ -56,9 +61,14 @@ export async function PUT(request: NextRequest) {
         { status: 400 },
       );
     }
-    if (!(await redefinirSenha(String(body.token || ""), senha, nomeColaborador))) {
+    if (
+      !(await redefinirSenha(String(body.token || ""), senha, nomeColaborador))
+    ) {
       return NextResponse.json(
-        { error: "Este link já foi usado ou venceu. Peça um novo em Esqueci a senha." },
+        {
+          error:
+            "Este link já foi usado ou venceu. Peça um novo em Esqueci a senha.",
+        },
         { status: 400 },
       );
     }

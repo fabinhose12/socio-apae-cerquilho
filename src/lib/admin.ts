@@ -7,6 +7,7 @@ import {
 } from "node:crypto";
 import { promisify } from "node:util";
 import type { NextRequest } from "next/server";
+import { APAE_EMAIL } from "@/lib/contato";
 import { prisma } from "@/lib/prisma";
 
 export const COOKIE_SESSAO = "sessao-secretaria";
@@ -81,19 +82,29 @@ export async function entrar(
   return { sessao: `${expira}.${assinar(expira, credencial)}` };
 }
 
+/** O e-mail da APAE e os extras de EMAILS_RECUPERACAO, separados por vírgula. */
+export function podeRecuperar(email: string): boolean {
+  return [APAE_EMAIL, ...(process.env.EMAILS_RECUPERACAO ?? "").split(",")]
+    .map((e) => e.trim().toLowerCase())
+    .filter(Boolean)
+    .includes(email);
+}
+
 /**
  * Cria o token do link, ou devolve null se já houve pedidos demais. Token e
  * limite duram uma hora: quem cai no limite ainda tem um link válido no e-mail.
  */
-export async function criarRecuperacao(): Promise<string | null> {
+export async function criarRecuperacao(email: string): Promise<string | null> {
   await prisma.recuperacaoSenha.deleteMany({
     where: { expiraEm: { lt: new Date() } },
   });
-  if ((await prisma.recuperacaoSenha.count()) >= MAX_PEDIDOS) return null;
+  const pedidos = await prisma.recuperacaoSenha.count({ where: { email } });
+  if (pedidos >= MAX_PEDIDOS) return null;
   const token = randomBytes(32).toString("hex");
   await prisma.recuperacaoSenha.create({
     data: {
       tokenHash: sha256(token).toString("hex"),
+      email,
       expiraEm: new Date(Date.now() + HORA),
     },
   });
@@ -113,15 +124,21 @@ export async function redefinirSenha(
   nomeColaborador: string,
 ): Promise<boolean> {
   return prisma.$transaction(async (tx) => {
-    const { count } = await tx.recuperacaoSenha.deleteMany({
-      where: {
-        tokenHash: sha256(token).toString("hex"),
-        expiraEm: { gt: new Date() },
-      },
+    const tokenHash = sha256(token).toString("hex");
+    const pedido = await tx.recuperacaoSenha.findUnique({
+      where: { tokenHash },
     });
-    if (count === 0) return false;
+    // Só quem apaga a linha usa o link, mesmo com dois envios simultâneos.
+    const { count } = await tx.recuperacaoSenha.deleteMany({
+      where: { tokenHash, expiraEm: { gt: new Date() } },
+    });
+    if (!pedido || count === 0) return false;
     await tx.senhaAdmin.create({
-      data: { hash: await gerarHash(senha), nomeColaborador },
+      data: {
+        hash: await gerarHash(senha),
+        nomeColaborador,
+        email: pedido.email,
+      },
     });
     await tx.recuperacaoSenha.deleteMany();
     await tx.tentativaLogin.deleteMany();
