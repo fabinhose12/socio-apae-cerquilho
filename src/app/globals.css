@@ -90,7 +90,61 @@
   }
 }
 
+.petala-solta {
+  opacity: 0;
+}
+
 @media (prefers-reduced-motion: no-preference) {
+  .petala-solta {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: soltar 1.7s ease-in;
+  }
+
+  .petala-acena {
+    animation: acenar 1.5s ease-in-out 2s 3;
+  }
+
+  .balao {
+    animation: surgir 0.4s cubic-bezier(0.2, 0.8, 0.2, 1) 0.9s backwards;
+  }
+
+  /* Medidas no desenho da flor, que tem 100 de largura. */
+  @keyframes soltar {
+    0% {
+      opacity: 1;
+    }
+    30% {
+      transform: translate(7px, 6px) rotate(24deg);
+    }
+    60% {
+      transform: translate(-7px, 36px) rotate(-22deg);
+    }
+    80% {
+      opacity: 1;
+    }
+    100% {
+      opacity: 0;
+      transform: translate(5px, 84px) rotate(38deg);
+    }
+  }
+
+  @keyframes acenar {
+    30% {
+      transform: rotate(5deg);
+    }
+    65% {
+      transform: rotate(-4deg);
+    }
+  }
+
+  @keyframes surgir {
+    from {
+      opacity: 0;
+      transform: translateY(12px) scale(0.92);
+    }
+  }
+
   html {
     scroll-behavior: smooth;
   }

@@ -1,8 +1,27 @@
+import { useRef, useState } from "react";
+
 const PETALAS = Array.from({ length: 16 }, (_, i) => i * 22.5);
-export const PETALA =
+const PETALA =
   "M0 -12C-8 -22 -11 -40 -6 -49C-4 -53 4 -53 6 -49C11 -40 8 -22 0 -12Z";
 
-function Margarida({ x, y, escala }: { x: number; y: number; escala: number }) {
+// O autoFocus do React faria a página rolar até o balão.
+const focar = (el: HTMLElement | null) => el?.focus({ preventScroll: true });
+
+/** Pétala que balança para mostrar que dá para clicar. */
+const ACENA = 2;
+
+function Margarida({
+  x,
+  y,
+  escala,
+  solta,
+}: {
+  x: number;
+  y: number;
+  escala: number;
+  /** Pétala que se soltou; null se a flor está inteira e é clicável. */
+  solta?: number | null;
+}) {
   return (
     <g transform={`translate(${x} ${y}) scale(${escala})`}>
       <g className="desabrochar">
@@ -17,8 +36,19 @@ function Margarida({ x, y, escala }: { x: number; y: number; escala: number }) {
           stroke="var(--color-petala-sombra)"
           strokeWidth=".7"
         >
-          {PETALAS.map((a) => (
-            <path key={a} d={PETALA} transform={`rotate(${a}) scale(.94)`} />
+          {PETALAS.map((a, i) => (
+            <g
+              key={i === solta ? `solta-${a}` : a}
+              className={
+                i === solta
+                  ? "petala-solta"
+                  : solta === null && i === ACENA
+                    ? "petala-acena"
+                    : undefined
+              }
+            >
+              <path d={PETALA} transform={`rotate(${a}) scale(.94)`} />
+            </g>
           ))}
         </g>
         <circle r="15" fill="var(--color-miolo-sombra)" />
@@ -29,33 +59,94 @@ function Margarida({ x, y, escala }: { x: number; y: number; escala: number }) {
 }
 
 export function CenaMargaridas({ className }: { className?: string }) {
+  const [solta, setSolta] = useState<number | null>(null);
+  const flor = useRef<HTMLButtonElement>(null);
+  const devolver = () => {
+    setSolta(null);
+    focar(flor.current);
+  };
+
   return (
-    <svg
-      viewBox="0 0 640 640"
+    <div
       className={className}
-      role="img"
-      aria-label="Ilustração de três margaridas brancas crescendo em um campo verde"
+      onKeyDown={(e) => e.key === "Escape" && solta !== null && devolver()}
     >
-      <g fill="none" stroke="var(--color-caule)" strokeLinecap="round">
-        <path d="M372 230C392 380 350 500 366 650" strokeWidth="13" />
-        <path d="M132 390C150 480 178 560 172 650" strokeWidth="9" />
-        <path d="M556 452C552 530 520 590 524 650" strokeWidth="8" />
-        <path d="M250 520C252 570 244 610 250 650" strokeWidth="6" />
-      </g>
-      <g fill="var(--color-caule)">
-        <path d="M364 520C300 500 262 450 256 396C318 410 362 456 364 520Z" />
-        <path d="M362 580C420 566 456 522 462 474C404 486 364 526 362 580Z" />
-        <path d="M172 610C128 602 98 572 88 534C134 540 168 568 172 610Z" />
-        <path d="M250 528C232 516 230 488 250 466C270 488 268 516 250 528Z" />
-      </g>
-      <path
-        d="M250 506C240 494 241 478 250 466C259 478 260 494 250 506Z"
-        fill="var(--color-petala)"
+      <svg
+        viewBox="0 0 640 640"
+        className="block w-full"
+        role="img"
+        aria-label="Ilustração de três margaridas brancas crescendo em um campo verde"
+      >
+        <g fill="none" stroke="var(--color-caule)" strokeLinecap="round">
+          <path d="M372 230C392 380 350 500 366 650" strokeWidth="13" />
+          <path d="M132 390C150 480 178 560 172 650" strokeWidth="9" />
+          <path d="M556 452C552 530 520 590 524 650" strokeWidth="8" />
+          <path d="M250 520C252 570 244 610 250 650" strokeWidth="6" />
+        </g>
+        <g fill="var(--color-caule)">
+          <path d="M364 520C300 500 262 450 256 396C318 410 362 456 364 520Z" />
+          <path d="M362 580C420 566 456 522 462 474C404 486 364 526 362 580Z" />
+          <path d="M172 610C128 602 98 572 88 534C134 540 168 568 172 610Z" />
+          <path d="M250 528C232 516 230 488 250 466C270 488 268 516 250 528Z" />
+        </g>
+        <path
+          d="M250 506C240 494 241 478 250 466C259 478 260 494 250 506Z"
+          fill="var(--color-petala)"
+        />
+        <Margarida x={372} y={222} escala={4} solta={solta} />
+        <Margarida x={126} y={384} escala={2.2} />
+        <Margarida x={558} y={446} escala={1.55} />
+      </svg>
+      <button
+        ref={flor}
+        type="button"
+        aria-label="Soltar uma pétala da margarida"
+        aria-expanded={solta !== null}
+        onClick={(e) => {
+          // Solta a pétala clicada; pelo teclado não há posição, então vai a que acena.
+          const r = e.currentTarget.getBoundingClientRect();
+          const angulo = Math.atan2(
+            e.clientX - r.left - r.width / 2,
+            r.top + r.height / 2 - e.clientY,
+          );
+          setSolta(
+            e.detail ? (Math.round(angulo / (Math.PI / 8)) + 16) % 16 : ACENA,
+          );
+        }}
+        className="absolute left-[27%] top-[3.5%] aspect-square w-[62.5%] rounded-full"
       />
-      <Margarida x={372} y={222} escala={4} />
-      <Margarida x={126} y={384} escala={2.2} />
-      <Margarida x={558} y={446} escala={1.55} />
-    </svg>
+      {solta !== null && (
+        <div
+          role="dialog"
+          aria-labelledby="petala-titulo"
+          aria-describedby="petala-texto"
+          className="balao absolute inset-x-0 top-[64%] z-20 mx-auto w-[92%] max-w-sm rounded-3xl border border-linha bg-papel p-5 text-center text-tinta shadow-xl lg:bottom-16 lg:top-auto"
+        >
+          <span
+            aria-hidden="true"
+            className="absolute -top-2.5 left-[58%] size-5 rotate-45 border-l border-t border-linha bg-papel"
+          />
+          <p
+            id="petala-titulo"
+            className="font-titulo text-xl font-extrabold text-titulo"
+          >
+            Uma pétala para você
+          </p>
+          <p id="petala-texto" className="mt-1.5 leading-relaxed">
+            A margarida simboliza o amor puro, a inocência e a esperança. Aqui,
+            cada sócio é uma flor que ajuda a cuidar de alguém.
+          </p>
+          <button
+            type="button"
+            ref={focar}
+            onClick={devolver}
+            className="mt-3 rounded-xl bg-acao px-5 py-2.5 font-bold text-no-acao transition-colors hover:bg-acao-forte"
+          >
+            Devolver a pétala
+          </button>
+        </div>
+      )}
+    </div>
   );
 }
 

@@ -312,7 +312,7 @@ export default function SocioApaePage() {
         Ir para a ficha de adesão
       </a>
 
-      <div className="overflow-hidden bg-ceu text-no-ceu">
+      <div className="overflow-x-clip bg-ceu text-no-ceu">
         {/* Identificação e acessibilidade */}
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-x-6 gap-y-3 px-5 py-4 sm:px-8">
           <p className="font-titulo text-xl font-bold">APAE de Cerquilho</p>
@@ -381,7 +381,7 @@ export default function SocioApaePage() {
               </a>
             </div>
           </div>
-          <CenaMargaridas className="mx-auto -mb-3 mt-6 block w-full max-w-md lg:absolute lg:-right-10 lg:bottom-0 lg:mb-0 lg:mt-0 lg:w-[50%] lg:max-w-none" />
+          <CenaMargaridas className="relative mx-auto -mb-3 mt-6 w-full max-w-md lg:absolute lg:-right-10 lg:bottom-0 lg:mb-0 lg:mt-0 lg:w-[50%] lg:max-w-none" />
         </header>
       </div>
 
