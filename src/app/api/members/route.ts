@@ -1,13 +1,15 @@
 import { NextRequest, NextResponse } from "next/server";
-import { sessaoValida } from "@/lib/admin";
+import { colaboradorAtual, registrar } from "@/lib/admin";
 import {
   createContributorMember,
   deleteContributorMember,
   getMembershipSummary,
+  nomeCurto,
   renewMember,
   toggleMemberStatus,
   updateMemberGoal,
 } from "@/lib/db";
+import { EMAIL_REGEX } from "@/lib/contato";
 import { enviarConfirmacao, Socio } from "@/lib/email";
 import { PaymentMethodLabel } from "@/types/member";
 
@@ -16,9 +18,6 @@ const VALID_PAYMENT_METHODS: PaymentMethodLabel[] = [
   "Boleto Bancário",
   "Débito Automático",
 ];
-
-// Sem vírgula nem espaço: um cadastro nunca vira uma lista de destinatários.
-const EMAIL_REGEX = /^[^\s@,;<>"]+@[^\s@,;<>"]+\.[^\s@,;<>"]+$/;
 
 /** Avisa o sócio ativado e conta à secretaria o que aconteceu. */
 async function confirmarAtivacao(socio: Socio): Promise<string> {
@@ -37,8 +36,14 @@ async function confirmarAtivacao(socio: Socio): Promise<string> {
 
 export async function GET(request: NextRequest) {
   try {
-    const summary = await getMembershipSummary(await sessaoValida(request));
-    return NextResponse.json(summary);
+    const pessoa = await colaboradorAtual(request);
+    const summary = await getMembershipSummary(!!pessoa);
+    return NextResponse.json({
+      ...summary,
+      colaborador: pessoa
+        ? { nome: pessoa.nome, admin: pessoa.admin }
+        : undefined,
+    });
   } catch (error) {
     console.error("Erro ao buscar resumo de associados:", error);
     return NextResponse.json(
@@ -115,7 +120,8 @@ export async function POST(request: NextRequest) {
 
 export async function PATCH(request: NextRequest) {
   try {
-    if (!(await sessaoValida(request))) {
+    const pessoa = await colaboradorAtual(request);
+    if (!pessoa) {
       return NextResponse.json(
         { error: "Sua sessão terminou. Entre de novo." },
         { status: 401 },
@@ -125,7 +131,13 @@ export async function PATCH(request: NextRequest) {
     const body = await request.json();
 
     if (body.action === "toggleStatus" && body.id) {
-      const ativado = await toggleMemberStatus(String(body.id));
+      const id = String(body.id);
+      const ativado = await toggleMemberStatus(id);
+      await registrar(
+        request,
+        pessoa,
+        `${ativado ? "Ativou" : "Voltou para pendente"}: ${await nomeCurto(id)}`,
+      );
       const notice = ativado ? await confirmarAtivacao(ativado) : undefined;
       return NextResponse.json({
         ...(await getMembershipSummary(true)),
@@ -141,7 +153,11 @@ export async function PATCH(request: NextRequest) {
           { status: 400 },
         );
       }
-      const renovado = await renewMember(String(body.id), atual);
+      const id = String(body.id);
+      const renovado = await renewMember(id, atual);
+      if (renovado) {
+        await registrar(request, pessoa, `Renovou: ${await nomeCurto(id)}`);
+      }
       return NextResponse.json({
         ...(await getMembershipSummary(true)),
         notice: renovado
@@ -159,6 +175,11 @@ export async function PATCH(request: NextRequest) {
         );
       }
       const summary = await updateMemberGoal(Math.round(newGoal));
+      await registrar(
+        request,
+        pessoa,
+        `Mudou a meta para ${Math.round(newGoal)}`,
+      );
       return NextResponse.json(summary);
     }
 
@@ -174,7 +195,8 @@ export async function PATCH(request: NextRequest) {
 
 export async function DELETE(request: NextRequest) {
   try {
-    if (!(await sessaoValida(request))) {
+    const pessoa = await colaboradorAtual(request);
+    if (!pessoa) {
       return NextResponse.json(
         { error: "Sua sessão terminou. Entre de novo." },
         { status: 401 },
@@ -186,7 +208,9 @@ export async function DELETE(request: NextRequest) {
       return NextResponse.json({ error: "ID obrigatório." }, { status: 400 });
     }
 
+    const nome = await nomeCurto(id);
     const summary = await deleteContributorMember(id);
+    await registrar(request, pessoa, `Excluiu: ${nome}`);
     return NextResponse.json(summary);
   } catch (error) {
     console.error("Erro ao excluir associado:", error);

@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { limparRegistroAntigo } from "@/lib/admin";
 import {
   encerrarPlanosForaDoPrazo,
   iniciarPrazo,
@@ -37,6 +38,7 @@ export async function GET(request: NextRequest) {
   try {
     const dia = hoje();
     const prazoFinal = somarDias(dia, PRAZO_DIAS);
+    await limparRegistroAntigo();
     const encerrados = await encerrarPlanosForaDoPrazo(dia);
 
     // shortcut: envio em sequência, cabe em 60 s até uns 30 lembretes por dia;

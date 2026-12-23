@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from "react";
+import { PainelAcessos } from "@/components/acessos";
 import { CenaMargaridas, Jardim } from "@/components/flores";
 import { APAE_WHATSAPP_NUMBER } from "@/lib/contato";
 import { formatarDia } from "@/lib/plano";
@@ -83,7 +84,7 @@ export default function SocioApaePage() {
   const [adminPasswordInput, setAdminPasswordInput] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [forgotPassword, setForgotPassword] = useState(false);
-  const [recoveryEmail, setRecoveryEmail] = useState("");
+  const [adminEmail, setAdminEmail] = useState("");
   const [adminError, setAdminError] = useState("");
   const [goalInput, setGoalInput] = useState("100");
   const [adminNotice, setAdminNotice] = useState("");
@@ -179,7 +180,7 @@ export default function SocioApaePage() {
       const res = await fetch("/api/admin/sessao", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ senha: adminPasswordInput }),
+        body: JSON.stringify({ email: adminEmail, senha: adminPasswordInput }),
       });
       if (!res.ok) {
         setAdminError((await res.json()).error);
@@ -206,7 +207,7 @@ export default function SocioApaePage() {
       const res = await fetch("/api/admin/senha", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email: recoveryEmail }),
+        body: JSON.stringify({ email: adminEmail }),
       });
       const data = await res.json();
       if (res.ok) setAdminNotice(data.notice);
@@ -245,7 +246,9 @@ export default function SocioApaePage() {
         adminDialog.current?.showModal();
         return;
       }
-      if (res.ok) setSummary(data);
+      if (res.ok) {
+        setSummary((antes) => ({ ...data, colaborador: antes?.colaborador }));
+      }
       setAdminNotice((res.ok ? data.notice : data.error) || "");
     } catch {
       setAdminNotice("Falha de conexão. Atualize a página antes de repetir.");
@@ -740,24 +743,10 @@ export default function SocioApaePage() {
                       /mês
                     </strong>
                   </p>
-                  {summary.ultimaTrocaSenha && (
+                  {summary.colaborador && (
                     <p className="mt-1 text-sm text-suave">
-                      Senha trocada por{" "}
-                      <strong>
-                        {summary.ultimaTrocaSenha.nomeColaborador}
-                      </strong>{" "}
-                      em{" "}
-                      {new Date(
-                        summary.ultimaTrocaSenha.trocadaEm,
-                      ).toLocaleString("pt-BR", {
-                        timeZone: "America/Sao_Paulo",
-                        dateStyle: "short",
-                        timeStyle: "short",
-                      })}
-                      <br />
-                      ID da troca: {summary.ultimaTrocaSenha.numero}
-                      {summary.ultimaTrocaSenha.email &&
-                        `, link recebido em ${summary.ultimaTrocaSenha.email}`}
+                      Você entrou como{" "}
+                      <strong>{summary.colaborador.nome}</strong>
                     </p>
                   )}
                 </div>
@@ -914,6 +903,7 @@ export default function SocioApaePage() {
                   </table>
                 )}
               </div>
+              {summary.colaborador?.admin && <PainelAcessos />}
             </div>
           </section>
         )}
@@ -998,17 +988,17 @@ export default function SocioApaePage() {
         </h2>
         {forgotPassword ? (
           <form onSubmit={handleForgotPassword} className="mt-5">
-            <label htmlFor="recoveryEmail" className="font-semibold">
-              E-mail autorizado
+            <label htmlFor="adminEmail" className="font-semibold">
+              Seu e-mail de acesso
             </label>
             <input
-              id="recoveryEmail"
+              id="adminEmail"
               type="email"
               autoComplete="email"
               autoFocus
               required
-              value={recoveryEmail}
-              onChange={(e) => setRecoveryEmail(e.target.value)}
+              value={adminEmail}
+              onChange={(e) => setAdminEmail(e.target.value)}
               className={inputClass}
             />
             {adminError && (
@@ -1042,8 +1032,20 @@ export default function SocioApaePage() {
           </form>
         ) : (
           <form onSubmit={handleAdminLogin} className="mt-5">
-            <label htmlFor="adminPassword" className="font-semibold">
-              Senha administrativa
+            <label htmlFor="loginEmail" className="font-semibold">
+              E-mail
+            </label>
+            <input
+              id="loginEmail"
+              type="email"
+              autoComplete="username"
+              required
+              value={adminEmail}
+              onChange={(e) => setAdminEmail(e.target.value)}
+              className={inputClass}
+            />
+            <label htmlFor="adminPassword" className="mt-4 block font-semibold">
+              Senha
             </label>
             <input
               id="adminPassword"
@@ -1072,7 +1074,7 @@ export default function SocioApaePage() {
                 }}
                 className="py-1 font-semibold underline underline-offset-4 hover:no-underline disabled:opacity-60"
               >
-                Esqueci a senha
+                Esqueci a senha ou é meu primeiro acesso
               </button>
             </div>
             {adminError && (

@@ -2,8 +2,10 @@ import { NextRequest, NextResponse } from "next/server";
 import {
   cancelarRecuperacao,
   criarRecuperacao,
+  enderecoDoSite,
   podeRecuperar,
   redefinirSenha,
+  registrar,
 } from "@/lib/admin";
 import { SENHA_MINIMA } from "@/lib/contato";
 import { enviarRecuperacao } from "@/lib/email";
@@ -20,19 +22,21 @@ export async function POST(request: NextRequest) {
       notice:
         "Se este e-mail for autorizado, o link chega em instantes e vale por 1 hora. Se não aparecer, olhe o spam.",
     });
-    if (!podeRecuperar(email)) return resposta;
+    if (!(await podeRecuperar(email))) return resposta;
     const token = await criarRecuperacao(email);
     if (!token) return resposta; // no limite, os links já enviados ainda valem
 
-    const producao = process.env.VERCEL_PROJECT_PRODUCTION_URL;
-    const site = producao ? `https://${producao}` : request.nextUrl.origin;
     try {
       // Depois do "#", o token não vai para os registros do servidor.
-      await enviarRecuperacao(`${site}/redefinir-senha#${token}`, email);
+      await enviarRecuperacao(
+        `${enderecoDoSite(request)}/redefinir-senha#${token}`,
+        email,
+      );
     } catch (error) {
       await cancelarRecuperacao(token);
       throw error;
     }
+    await registrar(request, email, "Pediu link para trocar a senha");
     return resposta;
   } catch (error) {
     console.error("Erro ao enviar a recuperação de senha:", error);
@@ -46,24 +50,16 @@ export async function POST(request: NextRequest) {
 export async function PUT(request: NextRequest) {
   try {
     const body = await request.json();
-    const nomeColaborador = String(body.nomeColaborador || "").trim();
     const senha = String(body.senha || "");
 
-    if (nomeColaborador.length < 3 || nomeColaborador.length > 80) {
-      return NextResponse.json(
-        { error: "Informe seu nome (de 3 a 80 caracteres)." },
-        { status: 400 },
-      );
-    }
     if (senha.length < SENHA_MINIMA || senha.length > 200) {
       return NextResponse.json(
         { error: `A senha precisa ter pelo menos ${SENHA_MINIMA} caracteres.` },
         { status: 400 },
       );
     }
-    if (
-      !(await redefinirSenha(String(body.token || ""), senha, nomeColaborador))
-    ) {
+    const pessoa = await redefinirSenha(String(body.token || ""), senha);
+    if (!pessoa) {
       return NextResponse.json(
         {
           error:
@@ -72,6 +68,7 @@ export async function PUT(request: NextRequest) {
         { status: 400 },
       );
     }
+    await registrar(request, pessoa, "Criou uma nova senha");
     return NextResponse.json({ ok: true });
   } catch (error) {
     console.error("Erro ao redefinir a senha:", error);

@@ -10,7 +10,6 @@ const primaryBtn =
   "rounded-lg bg-acao px-5 py-3 font-bold text-no-acao transition-colors hover:bg-acao-forte disabled:opacity-60";
 
 export default function RedefinirSenhaPage() {
-  const [nomeColaborador, setNomeColaborador] = useState("");
   const [senha, setSenha] = useState("");
   const [repetida, setRepetida] = useState("");
   const [mostrar, setMostrar] = useState(false);
@@ -33,7 +32,6 @@ export default function RedefinirSenhaPage() {
         body: JSON.stringify({
           token: window.location.hash.slice(1),
           senha,
-          nomeColaborador,
         }),
       });
       if (res.ok) setPronto(true);
@@ -53,9 +51,8 @@ export default function RedefinirSenhaPage() {
       {pronto ? (
         <div role="status" className="mt-4">
           <p className="leading-relaxed">
-            A troca ficou registrada em nome de{" "}
-            <strong>{nomeColaborador.trim()}</strong>. Quem estava no painel com
-            a senha antiga precisa entrar de novo.
+            Entre na Área da Secretaria com seu e-mail e a senha nova. As
+            sessões abertas com a senha antiga foram encerradas.
           </p>
           <Link href="/" className={`mt-8 inline-block ${primaryBtn}`}>
             Voltar ao site
@@ -63,26 +60,6 @@ export default function RedefinirSenhaPage() {
         </div>
       ) : (
         <form onSubmit={handleSubmit} className="mt-8 space-y-5">
-          <div>
-            <label htmlFor="nomeColaborador" className="font-semibold">
-              Nome do colaborador
-            </label>
-            <input
-              id="nomeColaborador"
-              autoComplete="name"
-              required
-              minLength={3}
-              maxLength={80}
-              aria-describedby="nome-dica"
-              value={nomeColaborador}
-              onChange={(e) => setNomeColaborador(e.target.value)}
-              className={inputClass}
-            />
-            <p id="nome-dica" className="mt-1.5 text-sm text-suave">
-              Seu nome, o horário e o e-mail que recebeu o link ficam
-              registrados no painel.
-            </p>
-          </div>
           <div>
             <label htmlFor="senha" className="font-semibold">
               Nova senha
@@ -100,7 +77,8 @@ export default function RedefinirSenhaPage() {
               className={inputClass}
             />
             <p id="senha-dica" className="mt-1.5 text-sm text-suave">
-              Pelo menos {SENHA_MINIMA} caracteres.
+              Pelo menos {SENHA_MINIMA} caracteres. Ela é só sua: não divida com
+              ninguém.
             </p>
           </div>
           <div>

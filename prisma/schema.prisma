@@ -28,7 +28,32 @@ model CampaignConfig {
   relatorioMensalEm DateTime @default(now()) @db.Date // último relatório mensal enviado
 }
 
-// Uma linha por troca: a mais recente é a senha atual.
+model Colaborador {
+  id        String   @id @default(cuid())
+  numero    Int      @unique @default(autoincrement()) // ID mostrado no painel
+  nome      String
+  email     String   @unique
+  senhaHash String? // vazio até a pessoa abrir o convite
+  admin     Boolean  @default(false) // vê o registro e gerencia colaboradores
+  ativo     Boolean  @default(true)
+  criadoEm  DateTime @default(now())
+}
+
+// Nome e e-mail são copiados: o registro continua legível se a conta mudar.
+model RegistroAcesso {
+  id          String   @id @default(cuid())
+  colaborador Int? // Colaborador.numero; vazio se o e-mail não tem conta
+  nome        String?
+  email       String
+  acao        String
+  ip          String
+  dispositivo String
+  criadoEm    DateTime @default(now())
+
+  @@index([criadoEm(sort: Desc)])
+}
+
+// Só histórico: trocas da antiga senha única, que não dá mais acesso.
 model SenhaAdmin {
   id              String   @id @default(cuid())
   numero          Int      @unique @default(autoincrement()) // ID mostrado no painel
@@ -48,7 +73,7 @@ model RecuperacaoSenha {
 
 model TentativaLogin {
   id       String   @id @default(cuid())
-  ip       String
+  ip       String // IP ou e-mail de quem tentou
   criadaEm DateTime @default(now())
 
   @@index([ip])

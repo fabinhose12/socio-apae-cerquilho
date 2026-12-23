@@ -65,14 +65,11 @@ export async function getMembershipSummary(
 ): Promise<MembershipSummary> {
   await ensureConfig();
 
-  const [config, rows, troca] = await Promise.all([
+  const [config, rows] = await Promise.all([
     prisma.campaignConfig.findUnique({ where: { id: 1 } }),
     prisma.contributorMember.findMany({
       orderBy: { createdAt: "desc" },
     }),
-    includeAdminData
-      ? prisma.senhaAdmin.findFirst({ orderBy: { trocadaEm: "desc" } })
-      : null,
   ]);
 
   const memberGoal = config?.memberGoal ?? DEFAULT_MEMBER_GOAL;
@@ -123,14 +120,6 @@ export async function getMembershipSummary(
     estimatedMonthlyRevenue,
     publicMembers,
     adminMembers,
-    ultimaTrocaSenha: troca
-      ? {
-          numero: troca.numero,
-          nomeColaborador: troca.nomeColaborador,
-          email: troca.email,
-          trocadaEm: troca.trocadaEm.toISOString(),
-        }
-      : undefined,
   };
 }
 
@@ -161,6 +150,12 @@ export async function createContributorMember(input: {
 
 function toSocio(row: ContributorMember): Socio {
   return { ...row, paymentMethod: PAYMENT_FROM_PRISMA[row.paymentMethod] };
+}
+
+/** Nome curto para o registro de acessos, que dura mais que o cadastro. */
+export async function nomeCurto(id: string): Promise<string> {
+  const row = await prisma.contributorMember.findUnique({ where: { id } });
+  return row ? formatPublicDisplayName(row.fullName, true) : "já removido";
 }
 
 /** Devolve o sócio quando ele acabou de ser ativado; senão, null. */

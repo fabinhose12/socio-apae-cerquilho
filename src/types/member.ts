@@ -34,10 +34,26 @@ export interface MembershipSummary {
   estimatedMonthlyRevenue: number;
   publicMembers: PublicMemberItem[];
   adminMembers?: AdminMemberItem[]; 
-  ultimaTrocaSenha?: {
-    numero: number;
-    nomeColaborador: string;
-    email: string | null;
-    trocadaEm: string;
-  };
+  colaborador?: { nome: string; admin: boolean };
+}
+
+export interface ColaboradorItem {
+  id: string;
+  numero: number;
+  nome: string;
+  email: string;
+  admin: boolean;
+  ativo: boolean;
+  temSenha: boolean;
+}
+
+export interface RegistroItem {
+  id: string;
+  colaborador: number | null;
+  nome: string | null;
+  email: string;
+  acao: string;
+  ip: string;
+  dispositivo: string;
+  criadoEm: string;
 }
