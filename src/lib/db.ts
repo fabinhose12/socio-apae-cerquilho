@@ -1,10 +1,6 @@
-import {
-  ContributorMember,
-  MemberStatus,
-  PaymentMethod,
-} from "@prisma/client";
+import { ContributorMember, MemberStatus, PaymentMethod } from "@prisma/client";
 import type { Socio } from "@/lib/email";
-import { hoje, somarMes } from "@/lib/plano";
+import { hoje, PRAZO_DIAS, somarDias, somarMes } from "@/lib/plano";
 import { prisma } from "@/lib/prisma";
 import {
   AdminMemberItem,
@@ -182,29 +178,80 @@ export async function nomeCurto(id: string): Promise<string> {
 }
 
 /** Devolve o sócio quando ele acabou de ser ativado; senão, null. */
+const telefone = (r: { whatsapp: string }) =>
+  r.whatsapp.replace(/\D/g, "").slice(-11);
+const primeiroNome = (r: { fullName: string }) =>
+  r.fullName.trim().split(/\s+/)[0].toLowerCase();
+
+/** Quem volta pela ficha tem cadastro novo: a flor continua do antigo. */
+async function murchasAnteriores(id: string): Promise<number> {
+  const socio = await prisma.contributorMember.findUnique({ where: { id } });
+  if (!socio) return 0;
+  const antigos = await prisma.contributorMember.findMany({
+    where: {
+      murchas: { gt: 0 },
+      status: { not: MemberStatus.CONTRIBUINTE_ATIVO },
+    },
+  });
+  return Math.max(
+    socio.murchas,
+    ...antigos
+      .filter(
+        (r) =>
+          telefone(r) === telefone(socio) &&
+          primeiroNome(r) === primeiroNome(socio),
+      )
+      .map((r) => r.murchas),
+  );
+}
+
 // O filtro por status impede agir (e mandar e-mail) duas vezes; null = já tinha mudado.
 export async function activateMember(id: string): Promise<Socio | null> {
   const ativados = await prisma.contributorMember.updateManyAndReturn({
-    where: { id, status: MemberStatus.AGUARDANDO_CONTATO },
+    where: { id, status: { not: MemberStatus.CONTRIBUINTE_ATIVO } },
     data: {
       status: MemberStatus.CONTRIBUINTE_ATIVO,
       vencimento: somarMes(hoje()),
       prazoFinal: null,
+      murchas: await murchasAnteriores(id),
+      avisarMurcha: null,
     },
   });
   return ativados.length > 0 ? toSocio(ativados[0]) : null;
 }
 
-export async function deactivateMember(id: string): Promise<boolean> {
-  const { count } = await prisma.contributorMember.updateMany({
+const murchar = () => ({
+  murchas: { increment: 1 },
+  avisarMurcha: somarDias(hoje(), PRAZO_DIAS),
+});
+
+export async function deactivateMember(id: string): Promise<Socio | null> {
+  const rows = await prisma.contributorMember.updateManyAndReturn({
     where: { id, status: MemberStatus.CONTRIBUINTE_ATIVO },
     data: {
       status: MemberStatus.AGUARDANDO_CONTATO,
       vencimento: null,
       prazoFinal: null,
+      ...murchar(),
     },
   });
-  return count > 0;
+  return rows.length > 0 ? toSocio(rows[0]) : null;
+}
+
+/** Sócios que perderam o plano e ainda não receberam o e-mail. */
+export async function listarMurchasSemAviso(dia: Date): Promise<Socio[]> {
+  const rows = await prisma.contributorMember.findMany({
+    where: { avisarMurcha: { gte: dia }, email: { not: null } },
+    orderBy: { avisarMurcha: "asc" },
+  });
+  return rows.map(toSocio);
+}
+
+export async function marcarMurchaAvisada(id: string) {
+  await prisma.contributorMember.updateMany({
+    where: { id },
+    data: { avisarMurcha: null },
+  });
 }
 
 /** Soma um mês ao plano. O vencimento esperado impede renovar duas vezes. */
@@ -232,7 +279,7 @@ export async function encerrarPlanosForaDoPrazo(dia: Date): Promise<Socio[]> {
       status: MemberStatus.CONTRIBUINTE_ATIVO,
       prazoFinal: { lt: dia },
     },
-    data: { status: MemberStatus.PLANO_ENCERRADO },
+    data: { status: MemberStatus.PLANO_ENCERRADO, ...murchar() },
   });
   return rows.map(toSocio);
 }
@@ -291,12 +338,8 @@ export async function listarNaoRenovaram(desde: Date): Promise<Socio[]> {
   const rows = await prisma.contributorMember.findMany({
     orderBy: { prazoFinal: "desc" },
   });
-  const telefone = (r: ContributorMember) =>
-    r.whatsapp.replace(/\D/g, "").slice(-11);
   const deVolta = new Set(
-    rows
-      .filter((r) => r.status !== MemberStatus.PLANO_ENCERRADO)
-      .map(telefone),
+    rows.filter((r) => r.status !== MemberStatus.PLANO_ENCERRADO).map(telefone),
   );
   return rows
     .filter(

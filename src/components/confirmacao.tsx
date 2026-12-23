@@ -77,6 +77,12 @@ export function ConfirmacaoSocio({
           <strong>{socio.fullName}</strong>, R$&nbsp;{socio.monthlyAmount}/mês
           por {socio.paymentMethod}
         </p>
+        {acao === "deactivate" && (
+          <p className="mt-3 text-center text-sm">
+            A flor desta pessoa murcha
+            {socio.email && ", e ela recebe um e-mail avisando"}.
+          </p>
+        )}
         <div className="mt-5 space-y-3">
           {itens.map((item) => (
             <label

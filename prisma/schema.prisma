@@ -93,6 +93,8 @@ model ContributorMember {
   createdAt      DateTime      @default(now())
   vencimento     DateTime?     @db.Date
   prazoFinal     DateTime?     @db.Date // preenchido quando o lembrete do vencimento sai
+  murchas        Int           @default(0) // vezes que perdeu o plano; define a flor atual
+  avisarMurcha   DateTime?     @db.Date // e-mail da flor murcha pendente; desiste depois deste dia
 
   @@index([createdAt(sort: Desc)])
   @@index([status])
