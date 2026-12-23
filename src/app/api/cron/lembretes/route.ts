@@ -1,0 +1,65 @@
+import { NextRequest, NextResponse } from "next/server";
+import {
+  encerrarPlanosForaDoPrazo,
+  iniciarPrazo,
+  listarAVencer,
+  listarComSede,
+  listarParaLembrar,
+} from "@/lib/db";
+import { enviarLembrete, enviarRelatorio, Socio } from "@/lib/email";
+import { hoje, PRAZO_DIAS, somarDias } from "@/lib/plano";
+
+export const maxDuration = 60;
+
+/** Disparo diário (vercel.json): encerra, lembra e manda o relatório à APAE. */
+export async function GET(request: NextRequest) {
+  const segredo = process.env.CRON_SECRET;
+  if (
+    !segredo ||
+    request.headers.get("authorization") !== `Bearer ${segredo}`
+  ) {
+    return NextResponse.json({ error: "Não autorizado." }, { status: 401 });
+  }
+
+  try {
+    const dia = hoje();
+    const prazoFinal = somarDias(dia, PRAZO_DIAS);
+    const encerrados = await encerrarPlanosForaDoPrazo(dia);
+
+    // shortcut: envio em sequência, cabe em 60 s até uns 30 lembretes por dia;
+    // acima disso, enviar em lotes. O que não couber sai no dia seguinte.
+    const falhas: Socio[] = [];
+    for (const socio of await listarParaLembrar(dia)) {
+      try {
+        if (socio.email) {
+          await enviarLembrete({ ...socio, email: socio.email }, prazoFinal);
+        }
+        // O prazo só começa depois que o lembrete saiu.
+        await iniciarPrazo(socio.id, socio.vencimento, prazoFinal);
+      } catch (error) {
+        console.error(`Falha no lembrete do sócio ${socio.id}:`, error);
+        falhas.push(socio);
+      }
+    }
+
+    const relatorio = {
+      encerrados,
+      falhas,
+      comSede: await listarComSede(),
+      aVencer: await listarAVencer(dia, prazoFinal),
+    };
+    const totais = Object.fromEntries(
+      Object.entries(relatorio).map(([nome, socios]) => [nome, socios.length]),
+    );
+    if (Object.values(totais).some((total) => total > 0)) {
+      await enviarRelatorio(relatorio, dia);
+    }
+    return NextResponse.json(totais);
+  } catch (error) {
+    console.error("Erro no disparo diário:", error);
+    return NextResponse.json(
+      { error: "Erro no disparo diário." },
+      { status: 500 },
+    );
+  }
+}

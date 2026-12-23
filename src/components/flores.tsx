@@ -1,5 +1,5 @@
 const PETALAS = Array.from({ length: 16 }, (_, i) => i * 22.5);
-const PETALA = "M0 -12C-8 -22 -11 -40 -6 -49C-4 -53 4 -53 6 -49C11 -40 8 -22 0 -12Z";
+export const PETALA = "M0 -12C-8 -22 -11 -40 -6 -49C-4 -53 4 -53 6 -49C11 -40 8 -22 0 -12Z";
 
 function Margarida({ x, y, escala }: { x: number; y: number; escala: number }) {
   return (

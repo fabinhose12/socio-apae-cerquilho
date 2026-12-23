@@ -4,7 +4,10 @@ export type PaymentMethodLabel =
   | "Débito Automático"
   | "Carnê na APAE"; // não é mais oferecido; mantido para cadastros antigos
 
-export type MemberStatusLabel = "Aguardando Contato" | "Contribuinte Ativo";
+export type MemberStatusLabel =
+  | "Aguardando Contato"
+  | "Contribuinte Ativo"
+  | "Plano Encerrado";
 
 export interface PublicMemberItem {
   id: string;
@@ -20,6 +23,8 @@ export interface AdminMemberItem extends PublicMemberItem {
   monthlyAmount: number;
   paymentMethod: PaymentMethodLabel;
   showPublicName: boolean;
+  vencimento: string | null;
+  prazoFinal: string | null;
 }
 
 export interface MembershipSummary {

@@ -3,9 +3,11 @@ import {
   createContributorMember,
   deleteContributorMember,
   getMembershipSummary,
+  renewMember,
   toggleMemberStatus,
   updateMemberGoal,
 } from "@/lib/db";
+import { enviarConfirmacao, Socio } from "@/lib/email";
 import { PaymentMethodLabel } from "@/types/member";
 
 const VALID_PAYMENT_METHODS: PaymentMethodLabel[] = [
@@ -19,6 +21,24 @@ function isAuthorizedAdmin(request: NextRequest): boolean {
   if (!adminPassword) return false;
   const provided = request.headers.get("x-admin-password") || "";
   return provided === adminPassword;
+}
+
+// Sem vírgula nem espaço: um cadastro nunca vira uma lista de destinatários.
+const EMAIL_REGEX = /^[^\s@,;<>"]+@[^\s@,;<>"]+\.[^\s@,;<>"]+$/;
+
+/** Avisa o sócio ativado e conta à secretaria o que aconteceu. */
+async function confirmarAtivacao(socio: Socio): Promise<string> {
+  const { email, vencimento } = socio;
+  if (!email || !vencimento) {
+    return `${socio.fullName} está ativo, mas não tem e-mail cadastrado. Avise pelo WhatsApp.`;
+  }
+  try {
+    await enviarConfirmacao({ ...socio, email, vencimento });
+    return `${socio.fullName} está ativo e a confirmação foi enviada para ${email}.`;
+  } catch (error) {
+    console.error("Erro ao enviar a confirmação:", error);
+    return `${socio.fullName} está ativo, mas o e-mail de confirmação não saiu. Avise pelo WhatsApp.`;
+  }
 }
 
 export async function GET(request: NextRequest) {
@@ -68,6 +88,13 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    if (email && !EMAIL_REGEX.test(email)) {
+      return NextResponse.json(
+        { error: "Informe um e-mail válido ou deixe o campo em branco." },
+        { status: 400 },
+      );
+    }
+
     if (!Number.isFinite(monthlyAmount) || monthlyAmount < 20) {
       return NextResponse.json(
         { error: "O valor mínimo da contribuição mensal é R$ 20,00." },
@@ -113,8 +140,29 @@ export async function PATCH(request: NextRequest) {
     const body = await request.json();
 
     if (body.action === "toggleStatus" && body.id) {
-      const summary = await toggleMemberStatus(String(body.id));
-      return NextResponse.json(summary);
+      const ativado = await toggleMemberStatus(String(body.id));
+      const notice = ativado ? await confirmarAtivacao(ativado) : undefined;
+      return NextResponse.json({
+        ...(await getMembershipSummary(true)),
+        notice,
+      });
+    }
+
+    if (body.action === "renew" && body.id) {
+      const atual = body.vencimento ? new Date(body.vencimento) : null;
+      if (atual && Number.isNaN(atual.getTime())) {
+        return NextResponse.json(
+          { error: "Vencimento inválido." },
+          { status: 400 },
+        );
+      }
+      const renovado = await renewMember(String(body.id), atual);
+      return NextResponse.json({
+        ...(await getMembershipSummary(true)),
+        notice: renovado
+          ? "Plano renovado por mais um mês."
+          : "Este plano já tinha mudado. A lista foi atualizada.",
+      });
     }
 
     if (body.action === "updateGoal" && body.memberGoal !== undefined) {

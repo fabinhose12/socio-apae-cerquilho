@@ -2,6 +2,8 @@
 
 import React, { useEffect, useRef, useState } from "react";
 import { CenaMargaridas, Jardim } from "@/components/flores";
+import { APAE_WHATSAPP_NUMBER } from "@/lib/contato";
+import { formatarDia } from "@/lib/plano";
 import {
   AdminMemberItem,
   MembershipSummary,
@@ -14,8 +16,6 @@ const PAYMENT_METHODS: { label: PaymentMethodLabel; hint: string }[] = [
   { label: "Boleto Bancário", hint: "Envio mensal por WhatsApp/e-mail" },
   { label: "Débito Automático", hint: "Autorização junto ao banco" },
 ];
-
-const APAE_WHATSAPP_NUMBER = "5515996379606";
 
 function formatPhoneMask(value: string): string {
   const digits = value.replace(/\D/g, "").slice(0, 11);
@@ -80,6 +80,8 @@ export default function SocioApaePage() {
   const [adminPassword, setAdminPassword] = useState("");
   const [adminError, setAdminError] = useState("");
   const [goalInput, setGoalInput] = useState("100");
+  const [adminNotice, setAdminNotice] = useState("");
+  const [adminBusy, setAdminBusy] = useState(false);
 
   const activeMonthlyAmount =
     selectedPreset === "custom" ? Number(customAmount) || 0 : selectedPreset;
@@ -186,18 +188,25 @@ export default function SocioApaePage() {
     }
   }
 
-  async function handleToggleStatus(id: string) {
-    const res = await fetch("/api/members", {
-      method: "PATCH",
-      headers: {
-        "Content-Type": "application/json",
-        "x-admin-password": adminPassword,
-      },
-      body: JSON.stringify({ action: "toggleStatus", id }),
-    });
-    if (res.ok) {
+  async function patchMember(body: object) {
+    setAdminBusy(true);
+    setAdminNotice("");
+    try {
+      const res = await fetch("/api/members", {
+        method: "PATCH",
+        headers: {
+          "Content-Type": "application/json",
+          "x-admin-password": adminPassword,
+        },
+        body: JSON.stringify(body),
+      });
       const data = await res.json();
-      setSummary(data);
+      if (res.ok) setSummary(data);
+      setAdminNotice((res.ok ? data.notice : data.error) || "");
+    } catch {
+      setAdminNotice("Falha de conexão. Atualize a página antes de repetir.");
+    } finally {
+      setAdminBusy(false);
     }
   }
 
@@ -563,8 +572,12 @@ export default function SocioApaePage() {
                       placeholder="voce@exemplo.com"
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
+                      aria-describedby="email-dica"
                       className={inputClass}
                     />
+                    <p id="email-dica" className="mt-1.5 text-sm text-suave">
+                      Para a confirmação e os lembretes do seu plano.
+                    </p>
                   </div>
                 </div>
                 <label className="flex cursor-pointer items-start gap-3 leading-relaxed">
@@ -731,6 +744,7 @@ export default function SocioApaePage() {
                     type="button"
                     onClick={() => {
                       setAdminPassword("");
+                      setAdminNotice("");
                       fetchSummary();
                     }}
                     className={`px-4 py-3 ${outlineBtn}`}
@@ -740,19 +754,24 @@ export default function SocioApaePage() {
                 </div>
               </div>
 
+              <p role="status" className="mt-6 font-semibold empty:hidden">
+                {adminNotice}
+              </p>
+
               <div className="mt-8 overflow-x-auto">
                 {summary.adminMembers.length === 0 ? (
                   <p className="py-4 text-suave">
                     Nenhum cadastro registrado ainda.
                   </p>
                 ) : (
-                  <table className="w-full min-w-[46rem] text-left">
+                  <table className="w-full min-w-[60rem] text-left">
                     <thead>
                       <tr className="border-b-2 border-linha text-sm text-suave">
                         <th className="py-3 pr-4">Nome completo</th>
                         <th className="py-3 pr-4">WhatsApp</th>
                         <th className="py-3 pr-4">Valor e forma</th>
                         <th className="py-3 pr-4">Status</th>
+                        <th className="py-3 pr-4">Vencimento</th>
                         <th className="py-3 text-right">Ações</th>
                       </tr>
                     </thead>
@@ -760,7 +779,11 @@ export default function SocioApaePage() {
                       {summary.adminMembers.map((m: AdminMemberItem) => {
                         const cleanWa = m.whatsapp.replace(/\D/g, "");
                         const waLink = `https://wa.me/55${cleanWa}?text=${encodeURIComponent(
-                          `Olá, ${m.fullName}! Aqui é da secretaria da APAE de Cerquilho. Recebemos seu cadastro como Sócio Contribuinte (R$ ${m.monthlyAmount},00/mês via ${m.paymentMethod}) e gostaríamos de finalizar sua ativação.`,
+                          `Olá, ${m.fullName}! Aqui é da secretaria da APAE de Cerquilho. ${
+                            m.prazoFinal
+                              ? `Seu plano de Sócio Contribuinte (R$ ${m.monthlyAmount},00/mês) venceu em ${formatarDia(m.vencimento!)}. Vamos renovar?`
+                              : `Recebemos seu cadastro como Sócio Contribuinte (R$ ${m.monthlyAmount},00/mês via ${m.paymentMethod}) e gostaríamos de finalizar sua ativação.`
+                          }`,
                         )}`;
 
                         return (
@@ -790,16 +813,50 @@ export default function SocioApaePage() {
                               </div>
                             </td>
                             <td className="py-4 pr-4">{m.status}</td>
+                            <td className="py-4 pr-4">
+                              {m.vencimento ? formatarDia(m.vencimento) : "–"}
+                              {m.prazoFinal && (
+                                <div className="text-sm font-semibold text-perigo">
+                                  {m.status === "Plano Encerrado"
+                                    ? `Prazo acabou em ${formatarDia(m.prazoFinal)}`
+                                    : `Renovar até ${formatarDia(m.prazoFinal)}`}
+                                </div>
+                              )}
+                            </td>
                             <td className="space-x-2 whitespace-nowrap py-4 text-right text-sm">
-                              <button
-                                type="button"
-                                onClick={() => handleToggleStatus(m.id)}
-                                className={`px-3 py-2 ${primaryBtn}`}
-                              >
-                                {m.status === "Aguardando Contato"
-                                  ? "Ativar sócio"
-                                  : "Voltar para pendente"}
-                              </button>
+                              {m.status === "Contribuinte Ativo" && (
+                                <button
+                                  type="button"
+                                  disabled={adminBusy}
+                                  onClick={() =>
+                                    patchMember({
+                                      action: "renew",
+                                      id: m.id,
+                                      vencimento: m.vencimento,
+                                    })
+                                  }
+                                  className={`px-3 py-2 ${primaryBtn}`}
+                                >
+                                  Renovar
+                                </button>
+                              )}
+                              {m.status !== "Plano Encerrado" && (
+                                <button
+                                  type="button"
+                                  disabled={adminBusy}
+                                  onClick={() =>
+                                    patchMember({
+                                      action: "toggleStatus",
+                                      id: m.id,
+                                    })
+                                  }
+                                  className={`px-3 py-2 ${m.status === "Aguardando Contato" ? primaryBtn : outlineBtn}`}
+                                >
+                                  {m.status === "Aguardando Contato"
+                                    ? "Ativar sócio"
+                                    : "Voltar para pendente"}
+                                </button>
+                              )}
                               <button
                                 type="button"
                                 onClick={() => handleDeleteMember(m.id)}
