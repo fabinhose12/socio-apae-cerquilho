@@ -4,7 +4,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { PainelAcessos } from "@/components/acessos";
 import { AcaoSocio, ConfirmacaoSocio } from "@/components/confirmacao";
 import { CenaMargaridas, Jardim } from "@/components/flores";
-import { APAE_WHATSAPP_NUMBER } from "@/lib/contato";
+import { APAE_EMAIL, APAE_WHATSAPP_NUMBER } from "@/lib/contato";
 import { formatarDia } from "@/lib/plano";
 import {
   AdminMemberItem,
@@ -638,6 +638,13 @@ export default function SocioApaePage() {
                     e valor ficam em sigilo, conforme a LGPD.
                   </span>
                 </label>
+                <button
+                  type="button"
+                  popoverTarget="privacidade"
+                  className="text-sm text-suave underline underline-offset-4 hover:no-underline"
+                >
+                  Como cuidamos dos seus dados
+                </button>
               </fieldset>
 
               <div>
@@ -1005,8 +1012,66 @@ export default function SocioApaePage() {
             </a>
             .
           </p>
+          <button
+            type="button"
+            popoverTarget="privacidade"
+            className="mt-3 text-sm underline underline-offset-4 hover:no-underline"
+          >
+            Privacidade e LGPD
+          </button>
         </div>
       </footer>
+
+      <div
+        id="privacidade"
+        popover="auto"
+        role="dialog"
+        aria-labelledby="privacidade-titulo"
+        className="m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-md overflow-y-auto overscroll-contain rounded-3xl border border-linha bg-papel p-7 text-tinta shadow-xl"
+      >
+        <h2
+          id="privacidade-titulo"
+          className="text-2xl font-extrabold text-titulo"
+        >
+          Seus dados e a LGPD
+        </h2>
+        <div className="mt-3 space-y-3 leading-relaxed">
+          <p>
+            A <strong>APAE de Cerquilho</strong> é a responsável pelos dados
+            deste cadastro e pelas doações, que ela recebe diretamente.
+          </p>
+          <p>
+            Guardamos nome, WhatsApp, e-mail, valor e forma de pagamento para
+            combinar sua contribuição, enviar avisos do plano e falar com você
+            sobre a renovação.
+          </p>
+          <p>
+            Só pessoas autorizadas veem esses dados. O site usa serviços de
+            hospedagem e de e-mail para funcionar, e seus dados não são
+            vendidos.
+          </p>
+          <p>
+            Eles ficam guardados até você pedir a exclusão, salvo o que a lei
+            mandar manter. Para ver, corrigir ou apagar seus dados, ou sair do
+            mural, escreva para{" "}
+            <a
+              href={`mailto:${APAE_EMAIL}`}
+              className="break-words font-semibold underline underline-offset-4 hover:no-underline"
+            >
+              {APAE_EMAIL}
+            </a>
+            .
+          </p>
+        </div>
+        <button
+          type="button"
+          popoverTarget="privacidade"
+          popoverTargetAction="hide"
+          className={`mt-6 w-full px-5 py-3 ${primaryBtn}`}
+        >
+          Entendi
+        </button>
+      </div>
 
       {/* Login Administrativo */}
       {confirmando && (
