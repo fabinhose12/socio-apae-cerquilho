@@ -1,12 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
 import { colaboradorAtual, registrar } from "@/lib/admin";
 import {
+  activateMember,
   createContributorMember,
+  deactivateMember,
   deleteContributorMember,
   getMembershipSummary,
   nomeCurto,
   renewMember,
-  toggleMemberStatus,
   updateMemberGoal,
 } from "@/lib/db";
 import { EMAIL_REGEX } from "@/lib/contato";
@@ -18,6 +19,8 @@ const VALID_PAYMENT_METHODS: PaymentMethodLabel[] = [
   "Boleto Bancário",
   "Débito Automático",
 ];
+
+const JA_MUDOU = "Este plano já tinha mudado. A lista foi atualizada.";
 
 /** Avisa o sócio ativado e conta à secretaria o que aconteceu. */
 async function confirmarAtivacao(socio: Socio): Promise<string> {
@@ -41,7 +44,7 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({
       ...summary,
       colaborador: pessoa
-        ? { nome: pessoa.nome, admin: pessoa.admin }
+        ? { nome: pessoa.nome, numero: pessoa.numero, admin: pessoa.admin }
         : undefined,
     });
   } catch (error) {
@@ -130,18 +133,49 @@ export async function PATCH(request: NextRequest) {
 
     const body = await request.json();
 
-    if (body.action === "toggleStatus" && body.id) {
-      const id = String(body.id);
-      const ativado = await toggleMemberStatus(id);
-      await registrar(
-        request,
-        pessoa,
-        `${ativado ? "Ativou" : "Voltou para pendente"}: ${await nomeCurto(id)}`,
+    // A janela do painel exige as duas marcações; aqui vale para qualquer pedido.
+    if (
+      ["activate", "deactivate", "renew"].includes(body.action) &&
+      body.confirmado !== true
+    ) {
+      return NextResponse.json(
+        { error: "Confirme o pagamento e a conversa no WhatsApp." },
+        { status: 400 },
       );
-      const notice = ativado ? await confirmarAtivacao(ativado) : undefined;
+    }
+
+    if (body.action === "activate" && body.id) {
+      const id = String(body.id);
+      const ativado = await activateMember(id);
+      if (ativado) {
+        await registrar(
+          request,
+          pessoa,
+          `Ativou: ${await nomeCurto(id)} (conferiu pagamento e WhatsApp)`,
+          id,
+        );
+      }
+      const notice = ativado ? await confirmarAtivacao(ativado) : JA_MUDOU;
       return NextResponse.json({
         ...(await getMembershipSummary(true)),
         notice,
+      });
+    }
+
+    if (body.action === "deactivate" && body.id) {
+      const id = String(body.id);
+      const voltou = await deactivateMember(id);
+      if (voltou) {
+        await registrar(
+          request,
+          pessoa,
+          `Voltou para pendente: ${await nomeCurto(id)} (conferiu a falta do pagamento e avisou no WhatsApp)`,
+          id,
+        );
+      }
+      return NextResponse.json({
+        ...(await getMembershipSummary(true)),
+        notice: voltou ? "O cadastro voltou para pendente." : JA_MUDOU,
       });
     }
 
@@ -156,13 +190,16 @@ export async function PATCH(request: NextRequest) {
       const id = String(body.id);
       const renovado = await renewMember(id, atual);
       if (renovado) {
-        await registrar(request, pessoa, `Renovou: ${await nomeCurto(id)}`);
+        await registrar(
+          request,
+          pessoa,
+          `Renovou: ${await nomeCurto(id)} (conferiu pagamento e WhatsApp)`,
+          id,
+        );
       }
       return NextResponse.json({
         ...(await getMembershipSummary(true)),
-        notice: renovado
-          ? "Plano renovado por mais um mês."
-          : "Este plano já tinha mudado. A lista foi atualizada.",
+        notice: renovado ? "Plano renovado por mais um mês." : JA_MUDOU,
       });
     }
 

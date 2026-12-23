@@ -25,6 +25,12 @@ export interface AdminMemberItem extends PublicMemberItem {
   showPublicName: boolean;
   vencimento: string | null;
   prazoFinal: string | null;
+  ultimaAlteracao: {
+    acao: string;
+    nome: string | null;
+    colaborador: number | null;
+    criadoEm: string;
+  } | null;
 }
 
 export interface MembershipSummary {
@@ -34,7 +40,7 @@ export interface MembershipSummary {
   estimatedMonthlyRevenue: number;
   publicMembers: PublicMemberItem[];
   adminMembers?: AdminMemberItem[]; 
-  colaborador?: { nome: string; admin: boolean };
+  colaborador?: { nome: string; numero: number; admin: boolean };
 }
 
 export interface ColaboradorItem {
@@ -46,6 +52,8 @@ export interface ColaboradorItem {
   ativo: boolean;
   temSenha: boolean;
   protegida: boolean;
+  entradas: number;
+  ultimoAcesso: string | null;
 }
 
 export interface RegistroItem {

@@ -27,22 +27,43 @@ const protegida = (
 ) => pessoa.id === admin.id || contaPrincipal(pessoa.email);
 
 async function listar(admin: Colaborador, notice?: string) {
-  const [colaboradores, registros] = await Promise.all([
+  const [colaboradores, registros, entradas, recusadas] = await Promise.all([
     prisma.colaborador.findMany({ orderBy: { numero: "asc" } }),
     prisma.registroAcesso.findMany({
       orderBy: { criadoEm: "desc" },
       take: 200,
       omit: { ip: true }, // fica só no banco, para investigar um incidente
     }),
+    prisma.registroAcesso.groupBy({
+      by: ["colaborador"],
+      where: { acao: "Entrou no painel", colaborador: { not: null } },
+      _count: true,
+      _max: { criadoEm: true },
+    }),
+    prisma.registroAcesso.count({
+      where: {
+        criadoEm: { gt: new Date(Date.now() - 7 * 24 * 60 * 60 * 1000) },
+        OR: ["Errou", "Bloqueado", "Tentou"].map((inicio) => ({
+          acao: { startsWith: inicio },
+        })),
+      },
+    }),
   ]);
   return NextResponse.json({
     notice,
     registros,
-    colaboradores: colaboradores.map(({ senhaHash, ...c }) => ({
-      ...c,
-      temSenha: !!senhaHash,
-      protegida: protegida(c, admin),
-    })),
+    recusadas,
+    agora: new Date(),
+    colaboradores: colaboradores.map(({ senhaHash, ...c }) => {
+      const uso = entradas.find((e) => e.colaborador === c.numero);
+      return {
+        ...c,
+        entradas: uso?._count ?? 0,
+        ultimoAcesso: uso?._max.criadoEm ?? null,
+        temSenha: !!senhaHash,
+        protegida: protegida(c, admin),
+      };
+    }),
   });
 }
 
