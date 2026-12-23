@@ -17,6 +17,7 @@ Organizações assistenciais dependem de previsibilidade financeira para manter 
 - **Ciclo do Plano com Margaridas:** ao ativar um sócio, ele recebe por e-mail a confirmação com a margarida dele. No vencimento mensal, recebe um lembrete com 7 dias para renovar com a secretaria. Sem renovação, o plano é encerrado e a margarida sai do jardim.
 - **Relatório para a APAE:** todo dia, por volta das 9h, a secretaria recebe os planos a vencer, os vencidos já avisados e os encerrados (só quando há algo a mostrar).
 - **Relatório mensal:** no dia 1º, a secretaria recebe quem vence nos próximos 30 dias, quem está vencido e quem não renovou nos últimos 90 dias, com mensagem pronta de WhatsApp para cada contato e planilha em anexo.
+- **Confirmação antes de mudar um sócio:** ativar, renovar ou voltar para pendente exige marcar que o pagamento e a conversa no WhatsApp foram conferidos. O painel mostra o nome e o ID de quem fez a última mudança.
 - **Recuperação de senha:** "Esqueci a senha" envia um link de uso único, válido por 1 hora, só para quem tem conta. A troca entra no registro de acessos.
 - **Registro de acessos:** administradores veem quem entrou, quando, de qual aparelho, e o que cada conta fez. O IP fica só no banco. O registro guarda um ano e não pode ser apagado pelo painel.
 - **Acessibilidade Inclusiva:** Barra superior dedicada com ajuste dinâmico de tamanho de fonte (`A-`, `A`, `A+`) e modo de **Alto Contraste**.

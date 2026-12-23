@@ -1,5 +1,6 @@
 const PETALAS = Array.from({ length: 16 }, (_, i) => i * 22.5);
-export const PETALA = "M0 -12C-8 -22 -11 -40 -6 -49C-4 -53 4 -53 6 -49C11 -40 8 -22 0 -12Z";
+export const PETALA =
+  "M0 -12C-8 -22 -11 -40 -6 -49C-4 -53 4 -53 6 -49C11 -40 8 -22 0 -12Z";
 
 function Margarida({ x, y, escala }: { x: number; y: number; escala: number }) {
   return (
@@ -54,6 +55,41 @@ export function CenaMargaridas({ className }: { className?: string }) {
       <Margarida x={372} y={222} escala={4} />
       <Margarida x={126} y={384} escala={2.2} />
       <Margarida x={558} y={446} escala={1.55} />
+    </svg>
+  );
+}
+
+/** Topo da janela de confirmação, com a mesma cena dos e-mails. */
+export function MargaridaFeliz({ className }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 448 170" className={className} aria-hidden="true">
+      <rect width="448" height="170" fill="var(--color-ceu)" />
+      <path d="M0 148Q224 116 448 148V170H0Z" fill="var(--color-campo)" />
+      <path
+        d="M224 80C228 105 220 125 224 146"
+        fill="none"
+        stroke="var(--color-caule)"
+        strokeWidth="6"
+        strokeLinecap="round"
+      />
+      <g fill="var(--color-caule)">
+        <path d="M224 148C190 150 166 136 156 110C188 108 214 122 224 148Z" />
+        <path d="M224 148C258 150 282 136 292 110C260 108 234 122 224 148Z" />
+      </g>
+      <Margarida x={224} y={64} escala={1} />
+      <g transform="translate(223 63) scale(.95)">
+        <g fill="var(--color-tinta)">
+          <circle cx="-4.5" cy="-2.5" r="1.8" />
+          <circle cx="4.5" cy="-2.5" r="1.8" />
+        </g>
+        <path
+          d="M-5.5 3Q0 9 5.5 3"
+          fill="none"
+          stroke="var(--color-tinta)"
+          strokeWidth="1.8"
+          strokeLinecap="round"
+        />
+      </g>
     </svg>
   );
 }

@@ -59,6 +59,7 @@ export async function registrar(
   request: NextRequest,
   quem: Pick<Colaborador, "numero" | "nome" | "email"> | string,
   acao: string,
+  socio?: string,
 ) {
   const pessoa =
     typeof quem === "string"
@@ -70,6 +71,7 @@ export async function registrar(
       nome: pessoa?.nome,
       email: pessoa?.email ?? (String(quem).slice(0, 120) || "(vazio)"),
       acao,
+      socio,
       ...origem(request),
     },
   });

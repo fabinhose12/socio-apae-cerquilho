@@ -72,6 +72,28 @@ export async function getMembershipSummary(
     }),
   ]);
 
+  // Quem ativou, renovou ou voltou cada sócio por último.
+  const alteracoes = includeAdminData
+    ? await prisma.registroAcesso.findMany({
+        where: { socio: { in: rows.map((r) => r.id) } },
+        orderBy: { criadoEm: "desc" },
+        distinct: ["socio"],
+        select: {
+          socio: true,
+          acao: true,
+          nome: true,
+          colaborador: true,
+          criadoEm: true,
+        },
+      })
+    : [];
+  const alteracaoPorSocio = new Map(
+    alteracoes.map(({ socio, criadoEm, ...a }) => [
+      socio,
+      { ...a, criadoEm: criadoEm.toISOString() },
+    ]),
+  );
+
   const memberGoal = config?.memberGoal ?? DEFAULT_MEMBER_GOAL;
 
   // Quem perdeu a margarida sai do mural e das contagens públicas.
@@ -100,6 +122,7 @@ export async function getMembershipSummary(
         createdAt: row.createdAt.toISOString(),
         vencimento: row.vencimento?.toISOString() ?? null,
         prazoFinal: row.prazoFinal?.toISOString() ?? null,
+        ultimaAlteracao: alteracaoPorSocio.get(row.id) ?? null,
       }))
     : undefined;
 
@@ -159,20 +182,21 @@ export async function nomeCurto(id: string): Promise<string> {
 }
 
 /** Devolve o sócio quando ele acabou de ser ativado; senão, null. */
-export async function toggleMemberStatus(id: string): Promise<Socio | null> {
-  // O filtro por status evita ativar (e mandar e-mail) duas vezes num clique duplo.
-  const vencimento = somarMes(hoje());
+// O filtro por status impede agir (e mandar e-mail) duas vezes; null = já tinha mudado.
+export async function activateMember(id: string): Promise<Socio | null> {
   const ativados = await prisma.contributorMember.updateManyAndReturn({
     where: { id, status: MemberStatus.AGUARDANDO_CONTATO },
     data: {
       status: MemberStatus.CONTRIBUINTE_ATIVO,
-      vencimento,
+      vencimento: somarMes(hoje()),
       prazoFinal: null,
     },
   });
-  if (ativados.length > 0) return toSocio(ativados[0]);
+  return ativados.length > 0 ? toSocio(ativados[0]) : null;
+}
 
-  await prisma.contributorMember.updateMany({
+export async function deactivateMember(id: string): Promise<boolean> {
+  const { count } = await prisma.contributorMember.updateMany({
     where: { id, status: MemberStatus.CONTRIBUINTE_ATIVO },
     data: {
       status: MemberStatus.AGUARDANDO_CONTATO,
@@ -180,7 +204,7 @@ export async function toggleMemberStatus(id: string): Promise<Socio | null> {
       prazoFinal: null,
     },
   });
-  return null;
+  return count > 0;
 }
 
 /** Soma um mês ao plano. O vencimento esperado impede renovar duas vezes. */

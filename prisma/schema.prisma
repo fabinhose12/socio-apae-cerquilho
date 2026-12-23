@@ -48,9 +48,11 @@ model RegistroAcesso {
   acao        String
   ip          String
   dispositivo String
+  socio       String? // ContributorMember.id, quando a ação foi em um sócio
   criadoEm    DateTime @default(now())
 
   @@index([criadoEm(sort: Desc)])
+  @@index([socio])
 }
 
 // Só histórico: trocas da antiga senha única, que não dá mais acesso.

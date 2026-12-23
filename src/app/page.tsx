@@ -2,6 +2,7 @@
 
 import React, { useEffect, useRef, useState } from "react";
 import { PainelAcessos } from "@/components/acessos";
+import { AcaoSocio, ConfirmacaoSocio } from "@/components/confirmacao";
 import { CenaMargaridas, Jardim } from "@/components/flores";
 import { APAE_WHATSAPP_NUMBER } from "@/lib/contato";
 import { formatarDia } from "@/lib/plano";
@@ -89,6 +90,10 @@ export default function SocioApaePage() {
   const [goalInput, setGoalInput] = useState("100");
   const [adminNotice, setAdminNotice] = useState("");
   const [adminBusy, setAdminBusy] = useState(false);
+  const [confirmando, setConfirmando] = useState<{
+    acao: AcaoSocio;
+    socio: AdminMemberItem;
+  } | null>(null);
 
   const activeMonthlyAmount =
     selectedPreset === "custom" ? Number(customAmount) || 0 : selectedPreset;
@@ -746,7 +751,8 @@ export default function SocioApaePage() {
                   {summary.colaborador && (
                     <p className="mt-1 text-sm text-suave">
                       Você entrou como{" "}
-                      <strong>{summary.colaborador.nome}</strong>
+                      <strong>{summary.colaborador.nome}</strong>, ID{" "}
+                      {summary.colaborador.numero}
                     </p>
                   )}
                 </div>
@@ -843,7 +849,24 @@ export default function SocioApaePage() {
                                 {m.paymentMethod}
                               </div>
                             </td>
-                            <td className="py-4 pr-4">{m.status}</td>
+                            <td className="py-4 pr-4">
+                              {m.status}
+                              {m.ultimaAlteracao && (
+                                <div className="text-sm text-suave">
+                                  {m.ultimaAlteracao.nome} (ID{" "}
+                                  {m.ultimaAlteracao.colaborador}){" "}
+                                  {m.ultimaAlteracao.acao
+                                    .split(":")[0]
+                                    .toLowerCase()}{" "}
+                                  em{" "}
+                                  {new Date(
+                                    m.ultimaAlteracao.criadoEm,
+                                  ).toLocaleDateString("pt-BR", {
+                                    timeZone: "America/Sao_Paulo",
+                                  })}
+                                </div>
+                              )}
+                            </td>
                             <td className="py-4 pr-4">
                               {m.vencimento ? formatarDia(m.vencimento) : "–"}
                               {m.prazoFinal && (
@@ -860,11 +883,7 @@ export default function SocioApaePage() {
                                   type="button"
                                   disabled={adminBusy}
                                   onClick={() =>
-                                    patchMember({
-                                      action: "renew",
-                                      id: m.id,
-                                      vencimento: m.vencimento,
-                                    })
+                                    setConfirmando({ acao: "renew", socio: m })
                                   }
                                   className={`px-3 py-2 ${primaryBtn}`}
                                 >
@@ -876,9 +895,12 @@ export default function SocioApaePage() {
                                   type="button"
                                   disabled={adminBusy}
                                   onClick={() =>
-                                    patchMember({
-                                      action: "toggleStatus",
-                                      id: m.id,
+                                    setConfirmando({
+                                      acao:
+                                        m.status === "Aguardando Contato"
+                                          ? "activate"
+                                          : "deactivate",
+                                      socio: m,
                                     })
                                   }
                                   className={`px-3 py-2 ${m.status === "Aguardando Contato" ? primaryBtn : outlineBtn}`}
@@ -903,7 +925,12 @@ export default function SocioApaePage() {
                   </table>
                 )}
               </div>
-              {summary.colaborador?.admin && <PainelAcessos />}
+              {summary.colaborador?.admin && (
+                <PainelAcessos
+                  sociosAtivos={summary.totalActiveMembers}
+                  versao={summary.adminMembers}
+                />
+              )}
             </div>
           </section>
         )}
@@ -971,6 +998,22 @@ export default function SocioApaePage() {
       </footer>
 
       {/* Login Administrativo */}
+      {confirmando && (
+        <ConfirmacaoSocio
+          {...confirmando}
+          quem={summary?.colaborador}
+          onClose={() => setConfirmando(null)}
+          onConfirm={() =>
+            patchMember({
+              action: confirmando.acao,
+              id: confirmando.socio.id,
+              vencimento: confirmando.socio.vencimento,
+              confirmado: true,
+            })
+          }
+        />
+      )}
+
       <dialog
         ref={adminDialog}
         aria-labelledby="login-titulo"
