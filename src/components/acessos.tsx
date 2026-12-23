@@ -67,6 +67,16 @@ export function PainelAcessos() {
     }
   }
 
+  function remover(c: ColaboradorItem) {
+    if (
+      confirm(
+        `Remover ${c.nome} da lista? A pessoa perde o acesso, e isso não pode ser desfeito. O que ela já fez continua no registro.`,
+      )
+    ) {
+      executar("DELETE", { id: c.id });
+    }
+  }
+
   return (
     <div className="mt-14 border-t border-linha pt-10">
       <h3 className="text-2xl font-extrabold text-titulo">Colaboradores</h3>
@@ -92,15 +102,29 @@ export function PainelAcessos() {
                   : !c.temSenha && ", ainda não criou a senha"}
               </div>
             </div>
-            <button
-              type="button"
-              disabled={ocupado}
-              onClick={() => executar("PATCH", { id: c.id, ativo: !c.ativo })}
-              className={outlineBtn}
-            >
-              {c.ativo ? "Desativar" : "Reativar"}
-              <span className="sr-only"> {c.nome}</span>
-            </button>
+            {!c.protegida && (
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  disabled={ocupado}
+                  onClick={() =>
+                    executar("PATCH", { id: c.id, ativo: !c.ativo })
+                  }
+                  className={outlineBtn}
+                >
+                  {c.ativo ? "Desativar" : "Reativar"}
+                  <span className="sr-only"> {c.nome}</span>
+                </button>
+                <button
+                  type="button"
+                  disabled={ocupado}
+                  onClick={() => remover(c)}
+                  className={`text-perigo ${outlineBtn}`}
+                >
+                  Remover<span className="sr-only"> {c.nome}</span>
+                </button>
+              </div>
+            )}
           </li>
         ))}
       </ul>
@@ -181,7 +205,7 @@ export function PainelAcessos() {
               <th className="py-3 pr-4">Quando</th>
               <th className="py-3 pr-4">Quem</th>
               <th className="py-3 pr-4">O que fez</th>
-              <th className="py-3">De onde</th>
+              <th className="py-3">Aparelho</th>
             </tr>
           </thead>
           <tbody>
@@ -202,10 +226,7 @@ export function PainelAcessos() {
                   </div>
                 </td>
                 <td className="py-3 pr-4">{r.acao}</td>
-                <td className="py-3">
-                  {r.dispositivo}
-                  <div className="text-suave">IP {r.ip}</div>
-                </td>
+                <td className="py-3">{r.dispositivo}</td>
               </tr>
             ))}
           </tbody>

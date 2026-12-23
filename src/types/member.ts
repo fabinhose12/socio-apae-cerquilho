@@ -45,6 +45,7 @@ export interface ColaboradorItem {
   admin: boolean;
   ativo: boolean;
   temSenha: boolean;
+  protegida: boolean;
 }
 
 export interface RegistroItem {
@@ -53,7 +54,6 @@ export interface RegistroItem {
   nome: string | null;
   email: string;
   acao: string;
-  ip: string;
   dispositivo: string;
   criadoEm: string;
 }

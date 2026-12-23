@@ -1,3 +1,4 @@
+import type { Colaborador } from "@prisma/client";
 import { NextRequest, NextResponse } from "next/server";
 import {
   cancelarRecuperacao,
@@ -19,12 +20,19 @@ async function administrador(request: NextRequest) {
   return pessoa?.admin ? pessoa : null;
 }
 
-async function listar(notice?: string) {
+// A própria conta e as principais ficam, para o painel não perder o dono.
+const protegida = (
+  pessoa: Pick<Colaborador, "id" | "email">,
+  admin: Colaborador,
+) => pessoa.id === admin.id || contaPrincipal(pessoa.email);
+
+async function listar(admin: Colaborador, notice?: string) {
   const [colaboradores, registros] = await Promise.all([
     prisma.colaborador.findMany({ orderBy: { numero: "asc" } }),
     prisma.registroAcesso.findMany({
       orderBy: { criadoEm: "desc" },
       take: 200,
+      omit: { ip: true }, // fica só no banco, para investigar um incidente
     }),
   ]);
   return NextResponse.json({
@@ -33,14 +41,16 @@ async function listar(notice?: string) {
     colaboradores: colaboradores.map(({ senhaHash, ...c }) => ({
       ...c,
       temSenha: !!senhaHash,
+      protegida: protegida(c, admin),
     })),
   });
 }
 
 export async function GET(request: NextRequest) {
   try {
-    if (!(await administrador(request))) return erro("Acesso negado.", 403);
-    return await listar();
+    const admin = await administrador(request);
+    if (!admin) return erro("Acesso negado.", 403);
+    return await listar(admin);
   } catch (error) {
     console.error("Erro ao listar os acessos:", error);
     return erro("Não foi possível carregar os acessos.", 500);
@@ -90,10 +100,14 @@ export async function POST(request: NextRequest) {
       console.error("Erro ao enviar o convite:", error);
       if (token) await cancelarRecuperacao(token);
       return await listar(
+        admin,
         `A conta de ${nome} foi criada, mas o convite não saiu. Peça que use "Esqueci a senha".`,
       );
     }
-    return await listar(`Convite enviado para ${email}. Vale por 48 horas.`);
+    return await listar(
+      admin,
+      `Convite enviado para ${email}. Vale por 48 horas.`,
+    );
   } catch (error) {
     console.error("Erro ao criar colaborador:", error);
     return erro("Não foi possível criar a conta.", 500);
@@ -112,7 +126,7 @@ export async function PATCH(request: NextRequest) {
     if (!pessoa || typeof body.ativo !== "boolean") {
       return erro("Conta não encontrada.", 404);
     }
-    if (pessoa.id === admin.id || contaPrincipal(pessoa.email)) {
+    if (protegida(pessoa, admin)) {
       return erro("Esta conta não pode ser desativada.", 400);
     }
     await prisma.colaborador.update({
@@ -124,9 +138,38 @@ export async function PATCH(request: NextRequest) {
       admin,
       `${body.ativo ? "Reativou" : "Desativou"} a conta de ${pessoa.nome} (${pessoa.email})`,
     );
-    return await listar();
+    return await listar(admin);
   } catch (error) {
     console.error("Erro ao mudar colaborador:", error);
     return erro("Não foi possível mudar a conta.", 500);
+  }
+}
+
+/** Tira a pessoa da lista; o que ela fez continua no registro. */
+export async function DELETE(request: NextRequest) {
+  try {
+    const admin = await administrador(request);
+    if (!admin) return erro("Acesso negado.", 403);
+    const { id } = await request.json();
+    const pessoa = await prisma.colaborador.findUnique({
+      where: { id: String(id || "") },
+    });
+    if (!pessoa) return erro("Conta não encontrada.", 404);
+    if (protegida(pessoa, admin)) {
+      return erro("Esta conta não pode ser removida.", 400);
+    }
+    await prisma.$transaction([
+      prisma.recuperacaoSenha.deleteMany({ where: { email: pessoa.email } }),
+      prisma.colaborador.deleteMany({ where: { id: pessoa.id } }),
+    ]);
+    await registrar(
+      request,
+      admin,
+      `Removeu a conta de ${pessoa.nome} (${pessoa.email})`,
+    );
+    return await listar(admin, `${pessoa.nome} saiu da lista.`);
+  } catch (error) {
+    console.error("Erro ao remover colaborador:", error);
+    return erro("Não foi possível remover a conta.", 500);
   }
 }
