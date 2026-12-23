@@ -65,11 +65,14 @@ export async function getMembershipSummary(
 ): Promise<MembershipSummary> {
   await ensureConfig();
 
-  const [config, rows] = await Promise.all([
+  const [config, rows, troca] = await Promise.all([
     prisma.campaignConfig.findUnique({ where: { id: 1 } }),
     prisma.contributorMember.findMany({
       orderBy: { createdAt: "desc" },
     }),
+    includeAdminData
+      ? prisma.senhaAdmin.findFirst({ orderBy: { trocadaEm: "desc" } })
+      : null,
   ]);
 
   const memberGoal = config?.memberGoal ?? DEFAULT_MEMBER_GOAL;
@@ -120,6 +123,12 @@ export async function getMembershipSummary(
     estimatedMonthlyRevenue,
     publicMembers,
     adminMembers,
+    ultimaTrocaSenha: troca
+      ? {
+          nomeColaborador: troca.nomeColaborador,
+          trocadaEm: troca.trocadaEm.toISOString(),
+        }
+      : undefined,
   };
 }
 
@@ -254,6 +263,44 @@ export async function listarAVencer(dia: Date, ate: Date): Promise<Socio[]> {
     orderBy: { vencimento: "asc" },
   });
   return rows.map(toSocio);
+}
+
+/** Quem não renovou desde a data e não voltou com um cadastro novo. */
+export async function listarNaoRenovaram(desde: Date): Promise<Socio[]> {
+  const rows = await prisma.contributorMember.findMany({
+    orderBy: { prazoFinal: "desc" },
+  });
+  const telefone = (r: ContributorMember) =>
+    r.whatsapp.replace(/\D/g, "").slice(-11);
+  const deVolta = new Set(
+    rows
+      .filter((r) => r.status !== MemberStatus.PLANO_ENCERRADO)
+      .map(telefone),
+  );
+  return rows
+    .filter(
+      (r) =>
+        r.status === MemberStatus.PLANO_ENCERRADO &&
+        r.prazoFinal &&
+        r.prazoFinal >= desde &&
+        !deVolta.has(telefone(r)),
+    )
+    .map(toSocio);
+}
+
+export async function ultimoRelatorioMensal(): Promise<Date> {
+  await ensureConfig();
+  const config = await prisma.campaignConfig.findUniqueOrThrow({
+    where: { id: 1 },
+  });
+  return config.relatorioMensalEm;
+}
+
+export async function registrarRelatorioMensal(dia: Date) {
+  await prisma.campaignConfig.update({
+    where: { id: 1 },
+    data: { relatorioMensalEm: dia },
+  });
 }
 
 export async function deleteContributorMember(

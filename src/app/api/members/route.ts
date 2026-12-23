@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { sessaoValida } from "@/lib/admin";
 import {
   createContributorMember,
   deleteContributorMember,
@@ -15,13 +16,6 @@ const VALID_PAYMENT_METHODS: PaymentMethodLabel[] = [
   "Boleto Bancário",
   "Débito Automático",
 ];
-
-function isAuthorizedAdmin(request: NextRequest): boolean {
-  const adminPassword = process.env.ADMIN_PASSWORD;
-  if (!adminPassword) return false;
-  const provided = request.headers.get("x-admin-password") || "";
-  return provided === adminPassword;
-}
 
 // Sem vírgula nem espaço: um cadastro nunca vira uma lista de destinatários.
 const EMAIL_REGEX = /^[^\s@,;<>"]+@[^\s@,;<>"]+\.[^\s@,;<>"]+$/;
@@ -43,16 +37,7 @@ async function confirmarAtivacao(socio: Socio): Promise<string> {
 
 export async function GET(request: NextRequest) {
   try {
-    const wantsAdmin = request.nextUrl.searchParams.get("admin") === "true";
-
-    if (wantsAdmin && !isAuthorizedAdmin(request)) {
-      return NextResponse.json(
-        { error: "Senha administrativa inválida." },
-        { status: 401 },
-      );
-    }
-
-    const summary = await getMembershipSummary(wantsAdmin);
+    const summary = await getMembershipSummary(await sessaoValida(request));
     return NextResponse.json(summary);
   } catch (error) {
     console.error("Erro ao buscar resumo de associados:", error);
@@ -130,9 +115,9 @@ export async function POST(request: NextRequest) {
 
 export async function PATCH(request: NextRequest) {
   try {
-    if (!isAuthorizedAdmin(request)) {
+    if (!(await sessaoValida(request))) {
       return NextResponse.json(
-        { error: "Acesso não autorizado." },
+        { error: "Sua sessão terminou. Entre de novo." },
         { status: 401 },
       );
     }
@@ -189,9 +174,9 @@ export async function PATCH(request: NextRequest) {
 
 export async function DELETE(request: NextRequest) {
   try {
-    if (!isAuthorizedAdmin(request)) {
+    if (!(await sessaoValida(request))) {
       return NextResponse.json(
-        { error: "Acesso não autorizado." },
+        { error: "Sua sessão terminou. Entre de novo." },
         { status: 401 },
       );
     }

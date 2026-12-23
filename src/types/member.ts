@@ -34,4 +34,5 @@ export interface MembershipSummary {
   estimatedMonthlyRevenue: number;
   publicMembers: PublicMemberItem[];
   adminMembers?: AdminMemberItem[]; 
+  ultimaTrocaSenha?: { nomeColaborador: string; trocadaEm: string };
 }

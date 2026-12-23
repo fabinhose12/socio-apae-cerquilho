@@ -81,7 +81,7 @@ export default function SocioApaePage() {
   // Painel Administrativo
   const adminDialog = useRef<HTMLDialogElement>(null);
   const [adminPasswordInput, setAdminPasswordInput] = useState("");
-  const [adminPassword, setAdminPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [adminError, setAdminError] = useState("");
   const [goalInput, setGoalInput] = useState("100");
   const [adminNotice, setAdminNotice] = useState("");
@@ -90,29 +90,16 @@ export default function SocioApaePage() {
   const activeMonthlyAmount =
     selectedPreset === "custom" ? Number(customAmount) || 0 : selectedPreset;
 
-  async function fetchSummary(pass?: string) {
+  // Com sessão aberta, a resposta já traz os dados do painel.
+  async function fetchSummary() {
     try {
-      const isAdmin = Boolean(pass);
-      const url = isAdmin ? "/api/members?admin=true" : "/api/members";
-      const res = await fetch(url, {
-        headers: isAdmin ? { "x-admin-password": pass! } : {},
-      });
-
-      if (!res.ok) {
-        if (isAdmin) {
-          setAdminError("Senha administrativa incorreta.");
-          setAdminPassword("");
-        }
-        return false;
-      }
-
+      const res = await fetch("/api/members");
+      if (!res.ok) return;
       const data: MembershipSummary = await res.json();
       setSummary(data);
       setGoalInput(String(data.memberGoal));
-      return true;
     } catch (err) {
       console.error(err);
-      return false;
     } finally {
       setLoading(false);
     }
@@ -162,8 +149,8 @@ export default function SocioApaePage() {
         paymentMethod,
       });
 
-      if (adminPassword) {
-        await fetchSummary(adminPassword);
+      if (summary?.adminMembers) {
+        await fetchSummary();
       } else {
         setSummary(data);
       }
@@ -184,27 +171,73 @@ export default function SocioApaePage() {
   async function handleAdminLogin(e: React.FormEvent) {
     e.preventDefault();
     setAdminError("");
-    const ok = await fetchSummary(adminPasswordInput);
-    if (ok) {
-      setAdminPassword(adminPasswordInput);
+    setAdminNotice("");
+    setAdminBusy(true);
+    try {
+      const res = await fetch("/api/admin/sessao", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ senha: adminPasswordInput }),
+      });
+      if (!res.ok) {
+        setAdminError((await res.json()).error);
+        return;
+      }
+      await fetchSummary();
       adminDialog.current?.close();
-      setAdminPasswordInput("");
+      requestAnimationFrame(() =>
+        document.getElementById("painel-titulo")?.scrollIntoView(),
+      );
+    } catch {
+      setAdminError("Falha de conexão. Tente novamente.");
+    } finally {
+      setAdminBusy(false);
     }
   }
 
-  async function patchMember(body: object) {
+  async function handleForgotPassword() {
+    setAdminError("");
+    setAdminNotice("");
+    setAdminBusy(true);
+    try {
+      const res = await fetch("/api/admin/senha", { method: "POST" });
+      const data = await res.json();
+      if (res.ok) setAdminNotice(data.notice);
+      else setAdminError(data.error);
+    } catch {
+      setAdminError("Falha de conexão. Tente novamente.");
+    } finally {
+      setAdminBusy(false);
+    }
+  }
+
+  async function handleLogout() {
+    setAdminNotice("");
+    try {
+      const res = await fetch("/api/admin/sessao", { method: "DELETE" });
+      if (!res.ok) throw new Error();
+      await fetchSummary();
+    } catch {
+      setAdminNotice("Não foi possível sair. Tente novamente.");
+    }
+  }
+
+  async function changeMembers(url: string, method: string, body?: object) {
     setAdminBusy(true);
     setAdminNotice("");
     try {
-      const res = await fetch("/api/members", {
-        method: "PATCH",
-        headers: {
-          "Content-Type": "application/json",
-          "x-admin-password": adminPassword,
-        },
-        body: JSON.stringify(body),
+      const res = await fetch(url, {
+        method,
+        headers: { "Content-Type": "application/json" },
+        body: body && JSON.stringify(body),
       });
       const data = await res.json();
+      if (res.status === 401) {
+        await fetchSummary();
+        setAdminError(data.error);
+        adminDialog.current?.showModal();
+        return;
+      }
       if (res.ok) setSummary(data);
       setAdminNotice((res.ok ? data.notice : data.error) || "");
     } catch {
@@ -214,35 +247,17 @@ export default function SocioApaePage() {
     }
   }
 
+  const patchMember = (body: object) =>
+    changeMembers("/api/members", "PATCH", body);
+
   async function handleDeleteMember(id: string) {
     if (!confirm("Deseja realmente remover este registro?")) return;
-    const res = await fetch(`/api/members?id=${encodeURIComponent(id)}`, {
-      method: "DELETE",
-      headers: { "x-admin-password": adminPassword },
-    });
-    if (res.ok) {
-      const data = await res.json();
-      setSummary(data);
-    }
+    await changeMembers(`/api/members?id=${encodeURIComponent(id)}`, "DELETE");
   }
 
   async function handleUpdateGoal(e: React.FormEvent) {
     e.preventDefault();
-    const res = await fetch("/api/members", {
-      method: "PATCH",
-      headers: {
-        "Content-Type": "application/json",
-        "x-admin-password": adminPassword,
-      },
-      body: JSON.stringify({
-        action: "updateGoal",
-        memberGoal: Number(goalInput),
-      }),
-    });
-    if (res.ok) {
-      const data = await res.json();
-      setSummary(data);
-    }
+    await patchMember({ action: "updateGoal", memberGoal: Number(goalInput) });
   }
 
   const progressPercentage = summary
@@ -694,7 +709,7 @@ export default function SocioApaePage() {
         </section>
 
         {/* Painel Administrativo (Secretaria APAE) */}
-        {adminPassword && summary?.adminMembers && (
+        {summary?.adminMembers && (
           <section
             aria-labelledby="painel-titulo"
             className="border-t border-linha"
@@ -718,6 +733,20 @@ export default function SocioApaePage() {
                       /mês
                     </strong>
                   </p>
+                  {summary.ultimaTrocaSenha && (
+                    <p className="mt-1 text-sm text-suave">
+                      Senha trocada por{" "}
+                      <strong>{summary.ultimaTrocaSenha.nomeColaborador}</strong>{" "}
+                      em{" "}
+                      {new Date(
+                        summary.ultimaTrocaSenha.trocadaEm,
+                      ).toLocaleString("pt-BR", {
+                        timeZone: "America/Sao_Paulo",
+                        dateStyle: "short",
+                        timeStyle: "short",
+                      })}
+                    </p>
+                  )}
                 </div>
                 <div className="flex flex-wrap items-end gap-3">
                   <form
@@ -746,11 +775,7 @@ export default function SocioApaePage() {
                   </form>
                   <button
                     type="button"
-                    onClick={() => {
-                      setAdminPassword("");
-                      setAdminNotice("");
-                      fetchSummary();
-                    }}
+                    onClick={handleLogout}
                     className={`px-4 py-3 ${outlineBtn}`}
                   >
                     Sair do painel
@@ -916,7 +941,7 @@ export default function SocioApaePage() {
                 </a>
               </p>
             </address>
-            {!adminPassword && (
+            {!summary?.adminMembers && (
               <button
                 type="button"
                 onClick={() => adminDialog.current?.showModal()}
@@ -948,7 +973,9 @@ export default function SocioApaePage() {
         aria-labelledby="login-titulo"
         onClose={() => {
           setAdminError("");
+          setAdminNotice("");
           setAdminPasswordInput("");
+          setShowPassword(false);
         }}
         className="m-auto w-[calc(100%-2rem)] max-w-sm overscroll-contain rounded-lg border border-linha bg-papel p-7 text-tinta backdrop:bg-black/60"
       >
@@ -961,18 +988,40 @@ export default function SocioApaePage() {
           </label>
           <input
             id="adminPassword"
-            type="password"
+            type={showPassword ? "text" : "password"}
             autoComplete="current-password"
             required
             value={adminPasswordInput}
             onChange={(e) => setAdminPasswordInput(e.target.value)}
             className={inputClass}
           />
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+            <label className="flex items-center gap-2">
+              <input
+                type="checkbox"
+                checked={showPassword}
+                onChange={(e) => setShowPassword(e.target.checked)}
+                className="size-5 accent-acao"
+              />
+              Mostrar senha
+            </label>
+            <button
+              type="button"
+              disabled={adminBusy}
+              onClick={handleForgotPassword}
+              className="py-1 font-semibold underline underline-offset-4 hover:no-underline disabled:opacity-60"
+            >
+              Esqueci a senha
+            </button>
+          </div>
           {adminError && (
-            <p role="alert" className="mt-2 font-semibold text-perigo">
+            <p role="alert" className="mt-3 font-semibold text-perigo">
               {adminError}
             </p>
           )}
+          <p role="status" className="mt-3 font-semibold empty:hidden">
+            {adminNotice}
+          </p>
           <div className="mt-6 flex justify-end gap-3">
             <button
               type="button"
@@ -981,7 +1030,11 @@ export default function SocioApaePage() {
             >
               Cancelar
             </button>
-            <button type="submit" className={`px-5 py-3 ${primaryBtn}`}>
+            <button
+              type="submit"
+              disabled={adminBusy}
+              className={`px-5 py-3 ${primaryBtn}`}
+            >
               Entrar
             </button>
           </div>

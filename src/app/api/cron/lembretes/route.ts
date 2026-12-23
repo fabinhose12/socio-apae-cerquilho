@@ -4,10 +4,23 @@ import {
   iniciarPrazo,
   listarAVencer,
   listarComSede,
+  listarNaoRenovaram,
   listarParaLembrar,
+  registrarRelatorioMensal,
+  ultimoRelatorioMensal,
 } from "@/lib/db";
-import { enviarLembrete, enviarRelatorio, Socio } from "@/lib/email";
-import { hoje, PRAZO_DIAS, somarDias } from "@/lib/plano";
+import {
+  enviarLembrete,
+  enviarRelatorio,
+  enviarRelatorioMensal,
+  Socio,
+} from "@/lib/email";
+import {
+  hoje,
+  PRAZO_DIAS,
+  relatorioMensalPendente,
+  somarDias,
+} from "@/lib/plano";
 
 export const maxDuration = 60;
 
@@ -54,7 +67,20 @@ export async function GET(request: NextRequest) {
     if (Object.values(totais).some((total) => total > 0)) {
       await enviarRelatorio(relatorio, dia);
     }
-    return NextResponse.json(totais);
+
+    const mensal = relatorioMensalPendente(dia, await ultimoRelatorioMensal());
+    if (mensal) {
+      await enviarRelatorioMensal(
+        {
+          aVencer: await listarAVencer(dia, somarDias(dia, 30)),
+          vencidos: [...relatorio.comSede, ...falhas],
+          naoRenovaram: await listarNaoRenovaram(somarDias(dia, -90)),
+        },
+        dia,
+      );
+      await registrarRelatorioMensal(dia);
+    }
+    return NextResponse.json({ ...totais, mensal });
   } catch (error) {
     console.error("Erro no disparo diário:", error);
     return NextResponse.json(

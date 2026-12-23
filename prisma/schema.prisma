@@ -21,10 +21,34 @@ enum MemberStatus {
 }
 
 model CampaignConfig {
-  id           Int      @id @default(1)
-  title        String   @default("Sócio Contribuinte • APAE de Cerquilho")
-  memberGoal   Int      @default(100)
-  updatedAt    DateTime @updatedAt
+  id                Int      @id @default(1)
+  title             String   @default("Sócio Contribuinte • APAE de Cerquilho")
+  memberGoal        Int      @default(100)
+  updatedAt         DateTime @updatedAt
+  relatorioMensalEm DateTime @default(now()) @db.Date // último relatório mensal enviado
+}
+
+// Uma linha por troca: a mais recente é a senha atual.
+model SenhaAdmin {
+  id              String   @id @default(cuid())
+  hash            String
+  nomeColaborador String
+  trocadaEm       DateTime @default(now())
+
+  @@index([trocadaEm(sort: Desc)])
+}
+
+model RecuperacaoSenha {
+  tokenHash String   @id
+  expiraEm  DateTime
+}
+
+model TentativaLogin {
+  id       String   @id @default(cuid())
+  ip       String
+  criadaEm DateTime @default(now())
+
+  @@index([ip])
 }
 
 model ContributorMember {
@@ -32,7 +56,7 @@ model ContributorMember {
   fullName       String
   whatsapp       String
   email          String?
-  monthlyAmount  Int           // Valor em reais (ex: 20, 35, 50, 100)
+  monthlyAmount  Int // Valor em reais (ex: 20, 35, 50, 100)
   paymentMethod  PaymentMethod
   showPublicName Boolean       @default(true)
   status         MemberStatus  @default(AGUARDANDO_CONTATO)

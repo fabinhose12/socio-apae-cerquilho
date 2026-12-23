@@ -1,6 +1,13 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { formatarDia, hoje, somarDias, somarMes } from "./plano.ts";
+import {
+  formatarDia,
+  hoje,
+  linkWhatsapp,
+  relatorioMensalPendente,
+  somarDias,
+  somarMes,
+} from "./plano.ts";
 
 const dia = (d) => d.toISOString().slice(0, 10);
 
@@ -19,4 +26,17 @@ test("somarMes respeita fim de mês e virada de ano", () => {
 test("somarDias e formatarDia não escorregam um dia", () => {
   assert.equal(dia(somarDias(new Date("2026-12-28"), 7)), "2027-01-04");
   assert.equal(formatarDia("2026-12-28"), "28/12/2026");
+});
+
+test("relatório mensal sai uma vez por mês e recupera um dia 1º perdido", () => {
+  const pendente = (d, u) => relatorioMensalPendente(new Date(d), new Date(u));
+  assert.equal(pendente("2026-12-24", "2026-12-23"), false);
+  assert.equal(pendente("2027-01-01", "2026-12-23"), true);
+  assert.equal(pendente("2027-01-02", "2026-12-23"), true);
+  assert.equal(pendente("2027-01-02", "2027-01-01"), false);
+});
+
+test("linkWhatsapp não repete o 55", () => {
+  assert.equal(linkWhatsapp("(15) 99999-9999"), "https://wa.me/5515999999999");
+  assert.equal(linkWhatsapp("5515999999999"), "https://wa.me/5515999999999");
 });
