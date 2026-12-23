@@ -13,11 +13,12 @@ Organizações assistenciais dependem de previsibilidade financeira para manter 
 - **Termo de Adesão Digital:** Seleção de planos mensais a partir de R$ 20,00 (com opção de valor livre) e escolha da forma de pagamento preferida.
 - **Integração Direta com WhatsApp:** Após o envio do formulário, o apoiador pode iniciar o atendimento diretamente com a secretaria da APAE com mensagem pré-preenchida.
 - **Privacidade e Conformidade (LGPD):** O mural público da comunidade exibe apenas o primeiro nome e inicial do sobrenome (ou *Apoiador Anônimo*), mantendo WhatsApp, e-mail e valor individual restritos ao painel administrativo.
-- **Painel Administrativo da Secretaria:** Protegido por senha, com sessão de 8 horas e limite de tentativas, permite visualizar contatos completos, iniciar conversa no WhatsApp com um clique, alternar status (*Aguardando Contato* / *Contribuinte Ativo*), acompanhar a receita mensal ativa estimada e ajustar a meta da campanha.
+- **Painel Administrativo da Secretaria:** Cada colaborador tem a própria conta, com sessão de 8 horas e limite de tentativas. O painel permite visualizar contatos completos, iniciar conversa no WhatsApp com um clique, alternar status (*Aguardando Contato* / *Contribuinte Ativo*), acompanhar a receita mensal ativa estimada e ajustar a meta da campanha.
 - **Ciclo do Plano com Margaridas:** ao ativar um sócio, ele recebe por e-mail a confirmação com a margarida dele. No vencimento mensal, recebe um lembrete com 7 dias para renovar com a secretaria. Sem renovação, o plano é encerrado e a margarida sai do jardim.
 - **Relatório para a APAE:** todo dia, por volta das 9h, a secretaria recebe os planos a vencer, os vencidos já avisados e os encerrados (só quando há algo a mostrar).
 - **Relatório mensal:** no dia 1º, a secretaria recebe quem vence nos próximos 30 dias, quem está vencido e quem não renovou nos últimos 90 dias, com mensagem pronta de WhatsApp para cada contato e planilha em anexo.
-- **Recuperação de senha:** "Esqueci a senha" envia um link de uso único, válido por 1 hora, só para e-mails autorizados. Cada troca registra um ID, o nome do colaborador, o e-mail que recebeu o link e o horário.
+- **Recuperação de senha:** "Esqueci a senha" envia um link de uso único, válido por 1 hora, só para quem tem conta. A troca entra no registro de acessos.
+- **Registro de acessos:** administradores veem quem entrou, quando, de qual IP e aparelho, e o que cada conta fez. O registro guarda um ano e não pode ser apagado pelo painel.
 - **Acessibilidade Inclusiva:** Barra superior dedicada com ajuste dinâmico de tamanho de fonte (`A-`, `A`, `A+`) e modo de **Alto Contraste**.
 
 ## 🛠️ Stack Tecnológica
@@ -31,11 +32,10 @@ Organizações assistenciais dependem de previsibilidade financeira para manter 
 | Variável | Para que serve |
 |---|---|
 | `DATABASE_URL` | Conexão com o PostgreSQL |
-| `ADMIN_PASSWORD` | Senha inicial da Área da Secretaria; deixa de valer na primeira troca pelo site |
 | `SMTP_USER` | Conta do Gmail que envia os e-mails |
 | `SMTP_PASS` | Senha de app dessa conta (não é a senha normal) |
 | `CRON_SECRET` | Texto aleatório longo que protege o disparo diário |
 
-`EMAILS_RECUPERACAO` é opcional: e-mails, separados por vírgula, que também podem recuperar a senha, além do oficial da APAE.
+`EMAILS_RECUPERACAO` é opcional: e-mails, separados por vírgula, que são contas principais (administradoras) além do oficial da APAE. O primeiro acesso delas é por "Esqueci a senha".
 
 `SMTP_HOST` e `SMTP_PORT` são opcionais (padrão: `smtp.gmail.com`, porta 465).

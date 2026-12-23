@@ -359,6 +359,29 @@ ${botao("Criar nova senha", link)}
   });
 }
 
+export async function enviarConvite(link: string, email: string, nome: string) {
+  await enviar({
+    para: { name: nome, address: email },
+    assunto: "Seu acesso ao painel da APAE de Cerquilho",
+    anexos: [],
+    texto: `${nome}, você ganhou acesso ao painel
+
+Crie sua senha pessoal neste link em até 48 horas:
+
+${link}
+
+A conta é só sua: o que for feito com ela fica registrado no seu nome. Não divida a senha com ninguém.`,
+    html: layout(
+      "Crie sua senha pessoal em até 48 horas.",
+      "",
+      `${titulo("Seu acesso ao painel")}
+<p style="margin:0;">${esc(nome)}, você ganhou acesso ao painel de sócios da APAE de Cerquilho. O link vale por <strong>48 horas</strong> e funciona uma única vez.</p>
+${botao("Criar minha senha", link)}
+<p style="margin:24px 0 0;font-size:15px;color:#4a5670;">A conta é só sua: o que for feito com ela fica registrado no seu nome. Não divida a senha com ninguém.</p>`,
+    ),
+  });
+}
+
 /** E-mail para a secretaria com os sócios separados por situação. */
 async function enviarJardim(relatorio: {
   assunto: string;

@@ -1,21 +1,33 @@
 import { NextRequest, NextResponse } from "next/server";
-import { COOKIE_SESSAO, entrar, SESSAO_SEGUNDOS } from "@/lib/admin";
+import {
+  colaboradorAtual,
+  COOKIE_SESSAO,
+  entrar,
+  registrar,
+  SESSAO_SEGUNDOS,
+} from "@/lib/admin";
 
 export async function POST(request: NextRequest) {
   try {
-    const { senha } = await request.json();
-    // A Vercel sobrescreve este cabeçalho com o IP real de quem acessa.
-    const ip =
-      request.headers.get("x-forwarded-for")?.split(",")[0].trim() || "local";
-    const resultado = await entrar(String(senha || ""), ip);
+    const body = await request.json();
+    const email = String(body.email || "")
+      .trim()
+      .toLowerCase();
+    const resultado = await entrar(request, email, String(body.senha || ""));
 
     if ("erro" in resultado) {
       return resultado.erro === "bloqueado"
         ? NextResponse.json(
-            { error: "Muitas tentativas. Aguarde 15 minutos ou recupere a senha." },
+            {
+              error:
+                "Muitas tentativas. Aguarde 15 minutos ou recupere a senha.",
+            },
             { status: 429 },
           )
-        : NextResponse.json({ error: "Senha incorreta." }, { status: 401 });
+        : NextResponse.json(
+            { error: "E-mail ou senha incorretos." },
+            { status: 401 },
+          );
     }
 
     const resposta = NextResponse.json({ ok: true });
@@ -36,7 +48,14 @@ export async function POST(request: NextRequest) {
   }
 }
 
-export async function DELETE() {
+export async function DELETE(request: NextRequest) {
+  try {
+    const pessoa = await colaboradorAtual(request);
+    if (pessoa) await registrar(request, pessoa, "Saiu do painel");
+  } catch (error) {
+    // Sair funciona mesmo se o registro falhar.
+    console.error("Erro ao registrar a saída:", error);
+  }
   const resposta = NextResponse.json({ ok: true });
   resposta.cookies.delete(COOKIE_SESSAO);
   return resposta;

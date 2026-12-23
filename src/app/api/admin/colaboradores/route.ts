@@ -1,0 +1,132 @@
+import { NextRequest, NextResponse } from "next/server";
+import {
+  cancelarRecuperacao,
+  colaboradorAtual,
+  contaPrincipal,
+  criarRecuperacao,
+  enderecoDoSite,
+  registrar,
+} from "@/lib/admin";
+import { EMAIL_REGEX } from "@/lib/contato";
+import { enviarConvite } from "@/lib/email";
+import { prisma } from "@/lib/prisma";
+
+const erro = (error: string, status: number) =>
+  NextResponse.json({ error }, { status });
+
+async function administrador(request: NextRequest) {
+  const pessoa = await colaboradorAtual(request);
+  return pessoa?.admin ? pessoa : null;
+}
+
+async function listar(notice?: string) {
+  const [colaboradores, registros] = await Promise.all([
+    prisma.colaborador.findMany({ orderBy: { numero: "asc" } }),
+    prisma.registroAcesso.findMany({
+      orderBy: { criadoEm: "desc" },
+      take: 200,
+    }),
+  ]);
+  return NextResponse.json({
+    notice,
+    registros,
+    colaboradores: colaboradores.map(({ senhaHash, ...c }) => ({
+      ...c,
+      temSenha: !!senhaHash,
+    })),
+  });
+}
+
+export async function GET(request: NextRequest) {
+  try {
+    if (!(await administrador(request))) return erro("Acesso negado.", 403);
+    return await listar();
+  } catch (error) {
+    console.error("Erro ao listar os acessos:", error);
+    return erro("Não foi possível carregar os acessos.", 500);
+  }
+}
+
+/** Cria a conta e manda o convite para a pessoa definir a própria senha. */
+export async function POST(request: NextRequest) {
+  try {
+    const admin = await administrador(request);
+    if (!admin) return erro("Acesso negado.", 403);
+    const body = await request.json();
+    const nome = String(body.nome || "").trim();
+    const email = String(body.email || "")
+      .trim()
+      .toLowerCase();
+    if (nome.length < 3 || nome.length > 80) {
+      return erro("Informe o nome (de 3 a 80 caracteres).", 400);
+    }
+    if (email.length > 120 || !EMAIL_REGEX.test(email)) {
+      return erro("Informe um e-mail válido.", 400);
+    }
+    if (
+      contaPrincipal(email) ||
+      (await prisma.colaborador.findUnique({ where: { email } }))
+    ) {
+      return erro("Já existe uma conta com este e-mail.", 409);
+    }
+
+    await prisma.colaborador.create({
+      data: { nome, email, admin: body.admin === true },
+    });
+    await registrar(
+      request,
+      admin,
+      `Criou a conta de ${nome} (${email})${body.admin === true ? ", administradora" : ""}`,
+    );
+    const token = await criarRecuperacao(email, 48);
+    try {
+      if (!token) throw new Error("Limite de links atingido.");
+      await enviarConvite(
+        `${enderecoDoSite(request)}/redefinir-senha#${token}`,
+        email,
+        nome,
+      );
+    } catch (error) {
+      console.error("Erro ao enviar o convite:", error);
+      if (token) await cancelarRecuperacao(token);
+      return await listar(
+        `A conta de ${nome} foi criada, mas o convite não saiu. Peça que use "Esqueci a senha".`,
+      );
+    }
+    return await listar(`Convite enviado para ${email}. Vale por 48 horas.`);
+  } catch (error) {
+    console.error("Erro ao criar colaborador:", error);
+    return erro("Não foi possível criar a conta.", 500);
+  }
+}
+
+/** Ativa ou desativa; desativar derruba a sessão da pessoa na hora. */
+export async function PATCH(request: NextRequest) {
+  try {
+    const admin = await administrador(request);
+    if (!admin) return erro("Acesso negado.", 403);
+    const body = await request.json();
+    const pessoa = await prisma.colaborador.findUnique({
+      where: { id: String(body.id || "") },
+    });
+    if (!pessoa || typeof body.ativo !== "boolean") {
+      return erro("Conta não encontrada.", 404);
+    }
+    if (pessoa.id === admin.id || contaPrincipal(pessoa.email)) {
+      return erro("Esta conta não pode ser desativada.", 400);
+    }
+    await prisma.colaborador.update({
+      where: { id: pessoa.id },
+      data: { ativo: body.ativo },
+    });
+    await registrar(
+      request,
+      admin,
+      `${body.ativo ? "Reativou" : "Desativou"} a conta de ${pessoa.nome} (${pessoa.email})`,
+    );
+    return await listar();
+  } catch (error) {
+    console.error("Erro ao mudar colaborador:", error);
+    return erro("Não foi possível mudar a conta.", 500);
+  }
+}
