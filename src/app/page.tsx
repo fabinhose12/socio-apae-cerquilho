@@ -37,6 +37,10 @@ const STEPS = [
     title: "Você contribui do seu jeito",
     text: "Por PIX, boleto ou débito automático.",
   },
+  {
+    title: "O lembrete chega por e-mail",
+    text: "Informe seu e-mail na ficha para receber a confirmação e um lembrete a cada vencimento. Não encontrou? Veja a caixa de spam e marque a mensagem como “Não é spam”.",
+  },
 ];
 
 const inputClass =
