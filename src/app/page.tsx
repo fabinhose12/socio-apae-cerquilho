@@ -13,7 +13,6 @@ const PAYMENT_METHODS: { label: PaymentMethodLabel; hint: string }[] = [
   { label: "PIX Mensal", hint: "Chave enviada pela secretaria" },
   { label: "Boleto Bancário", hint: "Envio mensal por WhatsApp/e-mail" },
   { label: "Débito Automático", hint: "Autorização junto ao banco" },
-  { label: "Carnê na APAE", hint: "Retirada ou pagamento na sede" },
 ];
 
 const APAE_WHATSAPP_NUMBER = "5515996379606";
@@ -36,7 +35,7 @@ const STEPS = [
   },
   {
     title: "Você contribui do seu jeito",
-    text: "Por PIX, boleto, débito automático ou carnê na sede.",
+    text: "Por PIX, boleto ou débito automático.",
   },
 ];
 
@@ -494,7 +493,7 @@ export default function SocioApaePage() {
                 <legend className="text-lg font-bold">
                   Forma de contribuição
                 </legend>
-                <div className="mt-3 grid gap-3 sm:grid-cols-2">
+                <div className="mt-3 grid gap-3 sm:grid-cols-3">
                   {PAYMENT_METHODS.map((item) => (
                     <label key={item.label} className={optionClass}>
                       <input
@@ -869,7 +868,15 @@ export default function SocioApaePage() {
           <p className="mt-12 text-sm">
             Projeto de Extensão Universitária, curso de Sistemas de Informação
             (Anhanguera). Desenvolvido por{" "}
-            <strong>Fabio Echenique Gomes</strong>.
+            <a
+              href="https://portfolio-fabio-tau.vercel.app"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="font-bold underline underline-offset-4 hover:no-underline"
+            >
+              Fabio Echenique Gomes
+            </a>
+            .
           </p>
         </div>
       </footer>

@@ -12,7 +12,6 @@ const VALID_PAYMENT_METHODS: PaymentMethodLabel[] = [
   "PIX Mensal",
   "Boleto Bancário",
   "Débito Automático",
-  "Carnê na APAE",
 ];
 
 function isAuthorizedAdmin(request: NextRequest): boolean {
