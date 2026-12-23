@@ -79,7 +79,8 @@ export default function RedefinirSenhaPage() {
               className={inputClass}
             />
             <p id="nome-dica" className="mt-1.5 text-sm text-suave">
-              Seu nome e o horário da troca ficam registrados no painel.
+              Seu nome, o horário e o e-mail que recebeu o link ficam
+              registrados no painel.
             </p>
           </div>
           <div>

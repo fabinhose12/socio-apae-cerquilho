@@ -17,7 +17,7 @@ Organizações assistenciais dependem de previsibilidade financeira para manter 
 - **Ciclo do Plano com Margaridas:** ao ativar um sócio, ele recebe por e-mail a confirmação com a margarida dele. No vencimento mensal, recebe um lembrete com 7 dias para renovar com a secretaria. Sem renovação, o plano é encerrado e a margarida sai do jardim.
 - **Relatório para a APAE:** todo dia, por volta das 9h, a secretaria recebe os planos a vencer, os vencidos já avisados e os encerrados (só quando há algo a mostrar).
 - **Relatório mensal:** no dia 1º, a secretaria recebe quem vence nos próximos 30 dias, quem está vencido e quem não renovou nos últimos 90 dias, com mensagem pronta de WhatsApp para cada contato e planilha em anexo.
-- **Recuperação de senha:** "Esqueci a senha" envia ao e-mail oficial da APAE um link de uso único, válido por 1 hora. A troca registra o nome do colaborador e o horário.
+- **Recuperação de senha:** "Esqueci a senha" envia um link de uso único, válido por 1 hora, só para e-mails autorizados. Cada troca registra um ID, o nome do colaborador, o e-mail que recebeu o link e o horário.
 - **Acessibilidade Inclusiva:** Barra superior dedicada com ajuste dinâmico de tamanho de fonte (`A-`, `A`, `A+`) e modo de **Alto Contraste**.
 
 ## 🛠️ Stack Tecnológica
@@ -35,5 +35,7 @@ Organizações assistenciais dependem de previsibilidade financeira para manter 
 | `SMTP_USER` | Conta do Gmail que envia os e-mails |
 | `SMTP_PASS` | Senha de app dessa conta (não é a senha normal) |
 | `CRON_SECRET` | Texto aleatório longo que protege o disparo diário |
+
+`EMAILS_RECUPERACAO` é opcional: e-mails, separados por vírgula, que também podem recuperar a senha, além do oficial da APAE.
 
 `SMTP_HOST` e `SMTP_PORT` são opcionais (padrão: `smtp.gmail.com`, porta 465).

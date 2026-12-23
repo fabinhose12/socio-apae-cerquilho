@@ -125,7 +125,9 @@ export async function getMembershipSummary(
     adminMembers,
     ultimaTrocaSenha: troca
       ? {
+          numero: troca.numero,
           nomeColaborador: troca.nomeColaborador,
+          email: troca.email,
           trocadaEm: troca.trocadaEm.toISOString(),
         }
       : undefined,

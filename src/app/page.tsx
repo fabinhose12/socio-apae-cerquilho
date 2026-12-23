@@ -82,6 +82,8 @@ export default function SocioApaePage() {
   const adminDialog = useRef<HTMLDialogElement>(null);
   const [adminPasswordInput, setAdminPasswordInput] = useState("");
   const [showPassword, setShowPassword] = useState(false);
+  const [forgotPassword, setForgotPassword] = useState(false);
+  const [recoveryEmail, setRecoveryEmail] = useState("");
   const [adminError, setAdminError] = useState("");
   const [goalInput, setGoalInput] = useState("100");
   const [adminNotice, setAdminNotice] = useState("");
@@ -195,12 +197,17 @@ export default function SocioApaePage() {
     }
   }
 
-  async function handleForgotPassword() {
+  async function handleForgotPassword(e: React.FormEvent) {
+    e.preventDefault();
     setAdminError("");
     setAdminNotice("");
     setAdminBusy(true);
     try {
-      const res = await fetch("/api/admin/senha", { method: "POST" });
+      const res = await fetch("/api/admin/senha", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: recoveryEmail }),
+      });
       const data = await res.json();
       if (res.ok) setAdminNotice(data.notice);
       else setAdminError(data.error);
@@ -736,7 +743,9 @@ export default function SocioApaePage() {
                   {summary.ultimaTrocaSenha && (
                     <p className="mt-1 text-sm text-suave">
                       Senha trocada por{" "}
-                      <strong>{summary.ultimaTrocaSenha.nomeColaborador}</strong>{" "}
+                      <strong>
+                        {summary.ultimaTrocaSenha.nomeColaborador}
+                      </strong>{" "}
                       em{" "}
                       {new Date(
                         summary.ultimaTrocaSenha.trocadaEm,
@@ -745,6 +754,10 @@ export default function SocioApaePage() {
                         dateStyle: "short",
                         timeStyle: "short",
                       })}
+                      <br />
+                      ID da troca: {summary.ultimaTrocaSenha.numero}
+                      {summary.ultimaTrocaSenha.email &&
+                        `, link recebido em ${summary.ultimaTrocaSenha.email}`}
                     </p>
                   )}
                 </div>
@@ -976,69 +989,118 @@ export default function SocioApaePage() {
           setAdminNotice("");
           setAdminPasswordInput("");
           setShowPassword(false);
+          setForgotPassword(false);
         }}
         className="m-auto w-[calc(100%-2rem)] max-w-sm overscroll-contain rounded-lg border border-linha bg-papel p-7 text-tinta backdrop:bg-black/60"
       >
         <h2 id="login-titulo" className="text-2xl font-bold text-titulo">
-          Acesso da Secretaria
+          {forgotPassword ? "Recuperar a senha" : "Acesso da Secretaria"}
         </h2>
-        <form onSubmit={handleAdminLogin} className="mt-5">
-          <label htmlFor="adminPassword" className="font-semibold">
-            Senha administrativa
-          </label>
-          <input
-            id="adminPassword"
-            type={showPassword ? "text" : "password"}
-            autoComplete="current-password"
-            required
-            value={adminPasswordInput}
-            onChange={(e) => setAdminPasswordInput(e.target.value)}
-            className={inputClass}
-          />
-          <div className="mt-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-            <label className="flex items-center gap-2">
-              <input
-                type="checkbox"
-                checked={showPassword}
-                onChange={(e) => setShowPassword(e.target.checked)}
-                className="size-5 accent-acao"
-              />
-              Mostrar senha
+        {forgotPassword ? (
+          <form onSubmit={handleForgotPassword} className="mt-5">
+            <label htmlFor="recoveryEmail" className="font-semibold">
+              E-mail autorizado
             </label>
-            <button
-              type="button"
-              disabled={adminBusy}
-              onClick={handleForgotPassword}
-              className="py-1 font-semibold underline underline-offset-4 hover:no-underline disabled:opacity-60"
-            >
-              Esqueci a senha
-            </button>
-          </div>
-          {adminError && (
-            <p role="alert" className="mt-3 font-semibold text-perigo">
-              {adminError}
+            <input
+              id="recoveryEmail"
+              type="email"
+              autoComplete="email"
+              autoFocus
+              required
+              value={recoveryEmail}
+              onChange={(e) => setRecoveryEmail(e.target.value)}
+              className={inputClass}
+            />
+            {adminError && (
+              <p role="alert" className="mt-3 font-semibold text-perigo">
+                {adminError}
+              </p>
+            )}
+            <p role="status" className="mt-3 font-semibold empty:hidden">
+              {adminNotice}
             </p>
-          )}
-          <p role="status" className="mt-3 font-semibold empty:hidden">
-            {adminNotice}
-          </p>
-          <div className="mt-6 flex justify-end gap-3">
-            <button
-              type="button"
-              onClick={() => adminDialog.current?.close()}
-              className={`px-4 py-3 ${outlineBtn}`}
-            >
-              Cancelar
-            </button>
-            <button
-              type="submit"
-              disabled={adminBusy}
-              className={`px-5 py-3 ${primaryBtn}`}
-            >
-              Entrar
-            </button>
-          </div>
-        </form>
+            <div className="mt-6 flex justify-end gap-3">
+              <button
+                type="button"
+                onClick={() => {
+                  setForgotPassword(false);
+                  setAdminError("");
+                  setAdminNotice("");
+                }}
+                className={`px-4 py-3 ${outlineBtn}`}
+              >
+                Voltar
+              </button>
+              <button
+                type="submit"
+                disabled={adminBusy}
+                className={`px-5 py-3 ${primaryBtn}`}
+              >
+                Enviar link
+              </button>
+            </div>
+          </form>
+        ) : (
+          <form onSubmit={handleAdminLogin} className="mt-5">
+            <label htmlFor="adminPassword" className="font-semibold">
+              Senha administrativa
+            </label>
+            <input
+              id="adminPassword"
+              type={showPassword ? "text" : "password"}
+              autoComplete="current-password"
+              required
+              value={adminPasswordInput}
+              onChange={(e) => setAdminPasswordInput(e.target.value)}
+              className={inputClass}
+            />
+            <div className="mt-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+              <label className="flex items-center gap-2">
+                <input
+                  type="checkbox"
+                  checked={showPassword}
+                  onChange={(e) => setShowPassword(e.target.checked)}
+                  className="size-5 accent-acao"
+                />
+                Mostrar senha
+              </label>
+              <button
+                type="button"
+                onClick={() => {
+                  setForgotPassword(true);
+                  setAdminError("");
+                }}
+                className="py-1 font-semibold underline underline-offset-4 hover:no-underline disabled:opacity-60"
+              >
+                Esqueci a senha
+              </button>
+            </div>
+            {adminError && (
+              <p role="alert" className="mt-3 font-semibold text-perigo">
+                {adminError}
+              </p>
+            )}
+            <p role="status" className="mt-3 font-semibold empty:hidden">
+              {adminNotice}
+            </p>
+            <div className="mt-6 flex justify-end gap-3">
+              <button
+                type="button"
+                onClick={() => adminDialog.current?.close()}
+                className={`px-4 py-3 ${outlineBtn}`}
+              >
+                Cancelar
+              </button>
+              <button
+                type="submit"
+                disabled={adminBusy}
+                className={`px-5 py-3 ${primaryBtn}`}
+              >
+                Entrar
+              </button>
+            </div>
+          </form>
+        )}
       </dialog>
     </div>
   );
