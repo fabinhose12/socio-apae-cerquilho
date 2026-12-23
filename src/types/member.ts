@@ -2,7 +2,7 @@ export type PaymentMethodLabel =
   | "PIX Mensal"
   | "Boleto Bancário"
   | "Débito Automático"
-  | "Carnê na APAE";
+  | "Carnê na APAE"; // não é mais oferecido; mantido para cadastros antigos
 
 export type MemberStatusLabel = "Aguardando Contato" | "Contribuinte Ativo";
 

@@ -1,6 +1,7 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
+import { CenaMargaridas, Jardim } from "@/components/flores";
 import {
   AdminMemberItem,
   MembershipSummary,
@@ -12,7 +13,6 @@ const PAYMENT_METHODS: { label: PaymentMethodLabel; hint: string }[] = [
   { label: "PIX Mensal", hint: "Chave enviada pela secretaria" },
   { label: "Boleto Bancário", hint: "Envio mensal por WhatsApp/e-mail" },
   { label: "Débito Automático", hint: "Autorização junto ao banco" },
-  { label: "Carnê na APAE", hint: "Retirada ou pagamento na sede" },
 ];
 
 const APAE_WHATSAPP_NUMBER = "5515996379606";
@@ -23,6 +23,30 @@ function formatPhoneMask(value: string): string {
   if (digits.length <= 7) return `(${digits.slice(0, 2)}) ${digits.slice(2)}`;
   return `(${digits.slice(0, 2)}) ${digits.slice(2, 7)}-${digits.slice(7)}`;
 }
+
+const STEPS = [
+  {
+    title: "Você escolhe o valor",
+    text: "A partir de R$ 20,00 mensais, sem fidelidade ou multa de cancelamento.",
+  },
+  {
+    title: "A secretaria chama no WhatsApp",
+    text: "Nada é cobrado aqui. A equipe da APAE combina com você como será o pagamento.",
+  },
+  {
+    title: "Você contribui do seu jeito",
+    text: "Por PIX, boleto ou débito automático.",
+  },
+];
+
+const inputClass =
+  "mt-1.5 w-full rounded-lg border border-borda-campo bg-papel px-4 py-3 text-base text-tinta placeholder:text-suave";
+const optionClass =
+  "relative flex cursor-pointer flex-col rounded-lg border border-borda-campo bg-papel px-4 py-3 transition-colors hover:border-acao hover:bg-nevoa has-checked:border-acao has-checked:bg-acao has-checked:text-no-acao";
+const primaryBtn =
+  "rounded-lg bg-acao font-bold text-no-acao transition-colors hover:bg-acao-forte disabled:opacity-60";
+const outlineBtn =
+  "rounded-lg border border-current font-semibold transition-opacity hover:opacity-75";
 
 export default function SocioApaePage() {
   const [summary, setSummary] = useState<MembershipSummary | null>(null);
@@ -51,7 +75,7 @@ export default function SocioApaePage() {
   } | null>(null);
 
   // Painel Administrativo
-  const [showAdminModal, setShowAdminModal] = useState(false);
+  const adminDialog = useRef<HTMLDialogElement>(null);
   const [adminPasswordInput, setAdminPasswordInput] = useState("");
   const [adminPassword, setAdminPassword] = useState("");
   const [adminError, setAdminError] = useState("");
@@ -157,7 +181,7 @@ export default function SocioApaePage() {
     const ok = await fetchSummary(adminPasswordInput);
     if (ok) {
       setAdminPassword(adminPasswordInput);
-      setShowAdminModal(false);
+      adminDialog.current?.close();
       setAdminPasswordInput("");
     }
   }
@@ -215,63 +239,47 @@ export default function SocioApaePage() {
       )
     : 0;
 
-  const baseTheme = highContrast
-    ? "bg-black text-yellow-300"
-    : "bg-[#FAF9F6] text-stone-800";
-
-  const cardTheme = highContrast
-    ? "bg-neutral-950 border-2 border-yellow-400 text-yellow-300"
-    : "bg-white border border-stone-200/90 text-stone-800 shadow-[0_4px_20px_-4px_rgba(28,25,23,0.06)]";
-
-  const inputTheme = highContrast
-    ? "bg-black border-2 border-yellow-400 text-yellow-200 placeholder-yellow-600 focus:outline-none focus:ring-2 focus:ring-yellow-300"
-    : "bg-stone-50/70 border border-stone-300 text-stone-900 placeholder-stone-400 focus:bg-white focus:border-blue-800 focus:outline-none focus:ring-2 focus:ring-blue-800/15";
-
-  const primaryBtn = highContrast
-    ? "bg-yellow-400 text-black font-bold hover:bg-yellow-300"
-    : "bg-[#1E3A8A] text-white font-semibold hover:bg-[#172554] shadow-sm";
+  const goal = summary?.memberGoal ?? 100;
+  const flowers = Math.min(goal, 100);
+  const openFlowers =
+    goal <= 100 ? (summary?.totalActiveMembers ?? 0) : progressPercentage;
+  const pendingMembers = summary
+    ? summary.totalRegisteredMembers - summary.totalActiveMembers
+    : 0;
 
   return (
-    <div className={`min-h-screen transition-colors ${baseTheme}`}>
-      {/* Barra Superior de Acessibilidade */}
-      <div
-        className={`border-b px-4 py-2 text-xs ${
-          highContrast
-            ? "border-yellow-400 bg-neutral-950"
-            : "border-stone-200/80 bg-white/90 backdrop-blur-sm text-stone-600"
-        }`}
+    <div
+      data-contraste={highContrast ? "alto" : undefined}
+      className="min-h-screen bg-papel text-tinta"
+    >
+      <a
+        href="#adesao"
+        className="sr-only z-50 rounded-lg bg-sol px-4 py-3 font-bold text-no-sol focus:not-sr-only focus:absolute focus:left-4 focus:top-4"
       >
-        <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2 font-medium">
-            <span
-              className={`inline-block h-2 w-2 rounded-full ${
-                highContrast ? "bg-yellow-400" : "bg-amber-500"
-              }`}
-            />
-            <span>APAE de Cerquilho • Programa Sócio Contribuinte</span>
-          </div>
-          <div className="flex flex-wrap items-center gap-1.5">
-            <span className="mr-1 hidden sm:inline">Acessibilidade:</span>
+        Ir para a ficha de adesão
+      </a>
+
+      <div className="overflow-hidden bg-ceu text-no-ceu">
+        {/* Identificação e acessibilidade */}
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-x-6 gap-y-3 px-5 py-4 sm:px-8">
+          <p className="font-titulo text-xl font-bold">APAE de Cerquilho</p>
+          <div
+            role="group"
+            aria-label="Acessibilidade"
+            className="flex items-center gap-2 text-sm"
+          >
             <button
               type="button"
               onClick={() => setFontScale((s) => Math.max(90, s - 10))}
-              className={`rounded-md px-2 py-1 font-semibold transition ${
-                highContrast
-                  ? "border border-yellow-400 text-yellow-300"
-                  : "bg-stone-100 text-stone-700 hover:bg-stone-200"
-              }`}
+              className={`h-11 w-11 ${outlineBtn}`}
               aria-label="Diminuir tamanho da fonte"
             >
-              A-
+              A−
             </button>
             <button
               type="button"
               onClick={() => setFontScale(100)}
-              className={`rounded-md px-2 py-1 font-semibold transition ${
-                highContrast
-                  ? "border border-yellow-400 text-yellow-300"
-                  : "bg-stone-100 text-stone-700 hover:bg-stone-200"
-              }`}
+              className={`h-11 w-11 ${outlineBtn}`}
               aria-label="Restaurar tamanho padrão da fonte"
             >
               A
@@ -279,858 +287,645 @@ export default function SocioApaePage() {
             <button
               type="button"
               onClick={() => setFontScale((s) => Math.min(130, s + 10))}
-              className={`rounded-md px-2 py-1 font-semibold transition ${
-                highContrast
-                  ? "border border-yellow-400 text-yellow-300"
-                  : "bg-stone-100 text-stone-700 hover:bg-stone-200"
-              }`}
+              className={`h-11 w-11 ${outlineBtn}`}
               aria-label="Aumentar tamanho da fonte"
             >
               A+
             </button>
             <button
               type="button"
+              aria-pressed={highContrast}
               onClick={() => setHighContrast((c) => !c)}
-              className={`ml-1 rounded-md px-2.5 py-1 font-semibold transition ${
-                highContrast
-                  ? "bg-yellow-400 text-black"
-                  : "bg-stone-800 text-stone-100 hover:bg-stone-700"
-              }`}
+              className={`h-11 px-3 ${outlineBtn}`}
             >
-              {highContrast ? "Contraste Normal" : "Alto Contraste"}
+              Alto contraste
             </button>
           </div>
         </div>
+
+        <header className="relative mx-auto max-w-6xl px-5 sm:px-8">
+          <div className="relative z-10 pt-10 lg:w-[56%] lg:pb-44 lg:pt-24">
+            <h1 className="text-[2.75rem] font-extrabold leading-[1.02] tracking-tight sm:text-6xl lg:text-7xl">
+              Transforme R$&nbsp;20 por mês em acolhimento e inclusão.
+            </h1>
+            <p className="mt-6 max-w-[34rem] text-lg leading-relaxed sm:text-xl">
+              Seja Sócio Contribuinte. Sua doação mensal mantém terapias,
+              educação especializada e assistência gratuita para dezenas de
+              famílias da nossa cidade.
+            </p>
+            <div className="mt-8 flex flex-wrap items-center gap-x-7 gap-y-4">
+              <a
+                href="#adesao"
+                className="rounded-lg bg-sol px-7 py-4 text-lg font-bold text-no-sol transition-opacity hover:opacity-90"
+              >
+                Quero ser sócio
+              </a>
+              <a
+                href="#como-funciona"
+                className="py-2 text-lg font-semibold underline underline-offset-4 hover:no-underline"
+              >
+                Como funciona
+              </a>
+            </div>
+          </div>
+          <CenaMargaridas className="mx-auto -mb-3 mt-6 block w-full max-w-md lg:absolute lg:-right-10 lg:bottom-0 lg:mb-0 lg:mt-0 lg:w-[50%] lg:max-w-none" />
+        </header>
       </div>
 
-      {/* Hero Institucional */}
-      <header
-        className={`relative overflow-hidden border-b px-4 py-12 sm:py-14 ${
-          highContrast
-            ? "border-yellow-400 bg-black"
-            : "border-stone-200 bg-gradient-to-b from-[#EFF6FF] via-[#F8FAFC] to-[#FAF9F6]"
-        }`}
-      >
-        <div className="mx-auto grid max-w-5xl items-center gap-8 lg:grid-cols-12">
-          <div className="lg:col-span-7">
+      <main>
+        {/* Meta: uma flor por sócio */}
+        <section
+          aria-labelledby="meta-titulo"
+          className="relative z-10 border-t border-campo bg-campo text-no-campo [[data-contraste=alto]_&]:border-linha"
+        >
+          <div className="mx-auto max-w-6xl px-5 pb-6 pt-14 sm:px-8 sm:pt-20">
+            <div className="grid items-end gap-6 lg:grid-cols-2">
+              <h2
+                id="meta-titulo"
+                className="text-4xl font-extrabold leading-tight sm:text-5xl"
+              >
+                {goal <= 100
+                  ? "Cada sócio ativo abre uma flor."
+                  : "Cada 1% da meta abre uma flor."}
+              </h2>
+              <div className="lg:justify-self-end lg:text-right">
+                <p className="text-xl">
+                  <strong className="font-titulo text-5xl font-extrabold tabular-nums">
+                    {summary ? summary.totalActiveMembers : "–"}
+                  </strong>{" "}
+                  de {goal} sócios ativos
+                </p>
+                <p className="mt-1" role="status">
+                  {loading
+                    ? "Carregando a meta…"
+                    : !summary
+                      ? "Não foi possível carregar a meta. Atualize a página."
+                      : pendingMembers > 0
+                        ? `Mais ${pendingMembers} ${pendingMembers === 1 ? "adesão aguarda" : "adesões aguardam"} confirmação da secretaria.`
+                        : summary.totalActiveMembers === 0
+                          ? "A primeira flor pode ser a sua."
+                          : "Cada novo sócio traz previsibilidade para os atendimentos do mês."}
+                </p>
+              </div>
+            </div>
             <div
-              className={`inline-flex items-center gap-2 rounded-full px-3.5 py-1 text-xs font-semibold ${
-                highContrast
-                  ? "border border-yellow-400 text-yellow-300"
-                  : "bg-amber-100/80 text-amber-900 border border-amber-200"
-              }`}
-            >
-              <svg
-                className="h-3.5 w-3.5"
-                fill="currentColor"
-                viewBox="0 0 20 20"
-                aria-hidden="true"
-              >
-                <path d="M3.172 5.172a4 4 0 015.656 0L10 6.343l1.172-1.171a4 4 0 115.656 5.656L10 17.657l-6.828-6.829a4 4 0 010-5.656z" />
-              </svg>
-              <span>Apoio Contínuo • Cerquilho/SP</span>
-            </div>
-
-            <h1
-              className={`mt-4 text-3xl font-extrabold tracking-tight sm:text-4xl lg:leading-[1.15] ${
-                highContrast ? "text-yellow-300" : "text-[#1E3A8A]"
-              }`}
-            >
-              Transforme R$ 20 por mês em acolhimento e inclusão.
-            </h1>
-
-            <p
-              className={`mt-4 text-base leading-relaxed sm:text-lg ${
-                highContrast ? "text-yellow-200" : "text-stone-600"
-              }`}
-            >
-              Torne-se um{" "}
-              <strong>Sócio Contribuinte da APAE de Cerquilho</strong>. Sua
-              doação mensal mantém terapias, educação especializada e
-              assistência gratuita para dezenas de famílias da nossa cidade.
-            </p>
-          </div>
-
-          {/* Card de Progresso no Hero */}
-          <div className={`rounded-2xl p-6 lg:col-span-5 ${cardTheme}`}>
-            <div className="flex items-center justify-between">
-              <span
-                className={`text-xs font-bold uppercase tracking-wider ${
-                  highContrast ? "text-yellow-300" : "text-emerald-700"
-                }`}
-              >
-                Meta da Comunidade
-              </span>
-              <span
-                className={`rounded-full px-2.5 py-0.5 text-xs font-bold ${
-                  highContrast
-                    ? "bg-yellow-400 text-black"
-                    : "bg-emerald-50 text-emerald-800 border border-emerald-200"
-                }`}
-              >
-                {progressPercentage}% concluído
-              </span>
-            </div>
-
-            <div className="mt-4 flex items-baseline gap-2">
-              <span
-                className={`text-4xl font-extrabold ${
-                  highContrast ? "text-yellow-300" : "text-[#1E3A8A]"
-                }`}
-              >
-                {loading ? "—" : (summary?.totalActiveMembers ?? 0)}
-              </span>
-              <span
-                className={`text-sm font-medium ${
-                  highContrast ? "text-yellow-200" : "text-stone-500"
-                }`}
-              >
-                de {summary?.memberGoal ?? 100} sócios ativos
-              </span>
-            </div>
-
-            <div
-              className={`mt-4 h-3 w-full overflow-hidden rounded-full ${
-                highContrast
-                  ? "border border-yellow-400 bg-black"
-                  : "bg-stone-100"
-              }`}
               role="progressbar"
+              aria-label="Meta de sócios ativos"
               aria-valuenow={progressPercentage}
               aria-valuemin={0}
               aria-valuemax={100}
+              className="mt-10"
             >
-              <div
-                className={`h-full rounded-full transition-all duration-500 ${
-                  highContrast
-                    ? "bg-yellow-400"
-                    : "bg-gradient-to-r from-[#1E3A8A] to-emerald-600"
-                }`}
-                style={{ width: `${progressPercentage}%` }}
-              />
+              <Jardim total={flowers} abertas={openFlowers} />
             </div>
-
-            {summary &&
-            summary.totalRegisteredMembers > summary.totalActiveMembers ? (
-              <p
-                className={`mt-3 text-xs ${
-                  highContrast ? "text-yellow-200" : "text-stone-500"
-                }`}
-              >
-                +{" "}
-                <strong>
-                  {summary.totalRegisteredMembers - summary.totalActiveMembers}
-                </strong>{" "}
-                adesão(ões) aguardando confirmação da secretaria.
-              </p>
-            ) : (
-              <p
-                className={`mt-3 text-xs ${
-                  highContrast ? "text-yellow-200" : "text-stone-500"
-                }`}
-              >
-                Cada novo sócio garante previsibilidade para os atendimentos do
-                mês.
-              </p>
-            )}
           </div>
-        </div>
-      </header>
+        </section>
 
-      <main className="mx-auto max-w-5xl space-y-8 px-4 py-10">
-        <div className="grid gap-8 lg:grid-cols-12">
-          {/* Coluna Esquerda: Formulário de Adesão */}
+        {/* Destino dos recursos */}
+        <section
+          aria-labelledby="destino-titulo"
+          className="bg-sol text-no-sol"
+        >
+          <div className="mx-auto grid max-w-6xl gap-8 px-5 py-16 sm:px-8 sm:py-24 lg:grid-cols-[1.4fr_1fr] lg:items-end">
+            <h2
+              id="destino-titulo"
+              className="text-5xl font-extrabold leading-none tracking-tight sm:text-7xl"
+            >
+              100% revertido em Cerquilho
+            </h2>
+            <p className="text-xl leading-relaxed">
+              Os recursos custeiam atendimentos clínicos, pedagógicos e a
+              estrutura da unidade local.
+            </p>
+          </div>
+        </section>
+
+        {/* Como funciona + ficha */}
+        <div className="mx-auto grid max-w-6xl gap-14 px-5 py-16 sm:px-8 sm:py-24 lg:grid-cols-[1fr_1.35fr] lg:gap-20">
           <section
-            className={`rounded-2xl p-6 sm:p-8 lg:col-span-7 ${cardTheme}`}
+            id="como-funciona"
+            aria-labelledby="como-titulo"
+            className="scroll-mt-8 self-start lg:sticky lg:top-10"
           >
-            <div className="border-b border-stone-200/80 pb-4">
-              <h2
-                className={`text-xl font-bold ${
-                  highContrast ? "text-yellow-300" : "text-[#1E3A8A]"
-                }`}
-              >
-                Ficha de Adesão • Sócio Contribuinte
-              </h2>
-              <p
-                className={`mt-1 text-sm ${
-                  highContrast ? "text-yellow-200" : "text-stone-500"
-                }`}
-              >
-                Sem cobrança automática aqui: nossa secretaria entra em contato
-                pelo WhatsApp para efetivar do jeito que você preferir.
-              </p>
-            </div>
+            <h2
+              id="como-titulo"
+              className="text-4xl font-extrabold leading-tight text-titulo"
+            >
+              Como funciona na prática
+            </h2>
+            <ol className="mt-8 space-y-7">
+              {STEPS.map((step) => (
+                <li key={step.title}>
+                  <h3 className="text-xl font-bold">{step.title}</h3>
+                  <p className="mt-1 leading-relaxed text-suave">{step.text}</p>
+                </li>
+              ))}
+            </ol>
+          </section>
 
-            {lastSubmitted && (
-              <div
-                className={`mt-5 rounded-2xl p-5 ${
-                  highContrast
-                    ? "border-2 border-yellow-400 bg-neutral-900"
-                    : "border border-emerald-200 bg-emerald-50/80 text-emerald-950"
-                }`}
-              >
-                <div className="flex items-start gap-3">
-                  <div
-                    className={`mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full ${
-                      highContrast
-                        ? "bg-yellow-400 text-black"
-                        : "bg-emerald-600 text-white"
-                    }`}
-                  >
-                    ✓
-                  </div>
-                  <div>
-                    <p className="font-bold">
-                      Adesão registrada com sucesso, {lastSubmitted.fullName}!
-                    </p>
-                    <p className="mt-1 text-sm opacity-90">
-                      Valor escolhido:{" "}
-                      <strong>
-                        R${" "}
-                        {lastSubmitted.monthlyAmount
-                          .toFixed(2)
-                          .replace(".", ",")}
-                        /mês
-                      </strong>{" "}
-                      • <strong>{lastSubmitted.paymentMethod}</strong>.
-                    </p>
-                    <a
-                      href={`https://wa.me/${APAE_WHATSAPP_NUMBER}?text=${encodeURIComponent(
-                        `Olá, APAE de Cerquilho! Meu nome é ${lastSubmitted.fullName} e acabei de preencher minha adesão como Sócio Contribuinte no site (R$ ${lastSubmitted.monthlyAmount},00/mês via ${lastSubmitted.paymentMethod}).`,
-                      )}`}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className={`mt-3.5 inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-bold transition ${
-                        highContrast
-                          ? "bg-yellow-400 text-black"
-                          : "bg-emerald-700 text-white hover:bg-emerald-800 shadow-sm"
-                      }`}
-                    >
-                      Confirmar agora no WhatsApp da APAE
-                    </a>
-                  </div>
-                </div>
-              </div>
-            )}
+          <section
+            id="adesao"
+            aria-labelledby="adesao-titulo"
+            className="scroll-mt-8"
+          >
+            <h2
+              id="adesao-titulo"
+              className="text-4xl font-extrabold leading-tight text-titulo"
+            >
+              Ficha de adesão
+            </h2>
 
-            <form onSubmit={handleSubmit} className="mt-6 space-y-5">
-              {/* Seleção de Valor */}
-              <div>
-                <label className="block text-sm font-semibold">
-                  1. Escolha o valor da sua contribuição mensal *
-                </label>
-                <div className="mt-2.5 grid grid-cols-2 gap-2.5 sm:grid-cols-5">
-                  {PRESET_VALUES.map((val) => {
-                    const active = selectedPreset === val;
-                    return (
-                      <button
-                        key={val}
-                        type="button"
-                        onClick={() => setSelectedPreset(val)}
-                        className={`relative rounded-xl border px-3 py-3 text-center transition ${
-                          active
-                            ? highContrast
-                              ? "border-yellow-400 bg-yellow-400 text-black font-extrabold"
-                              : "border-[#1E3A8A] bg-[#EFF6FF] text-[#1E3A8A] font-extrabold ring-2 ring-[#1E3A8A]/20"
-                            : highContrast
-                              ? "border-yellow-400 bg-black text-yellow-300"
-                              : "border-stone-200 bg-stone-50/60 text-stone-700 hover:border-stone-300 hover:bg-white"
-                        }`}
-                      >
-                        <span className="block text-base font-bold">
-                          R$ {val}
-                        </span>
-                        <span className="mt-0.5 block text-[11px] opacity-80">
-                          {val === 20 ? "Mínimo" : "/mês"}
-                        </span>
-                      </button>
-                    );
-                  })}
-                  <button
-                    type="button"
-                    onClick={() => setSelectedPreset("custom")}
-                    className={`rounded-xl border px-3 py-3 text-center transition ${
-                      selectedPreset === "custom"
-                        ? highContrast
-                          ? "border-yellow-400 bg-yellow-400 text-black font-extrabold"
-                          : "border-[#1E3A8A] bg-[#EFF6FF] text-[#1E3A8A] font-extrabold ring-2 ring-[#1E3A8A]/20"
-                        : highContrast
-                          ? "border-yellow-400 bg-black text-yellow-300"
-                          : "border-stone-200 bg-stone-50/60 text-stone-700 hover:border-stone-300 hover:bg-white"
-                    }`}
-                  >
-                    <span className="block text-sm font-bold">Outro</span>
-                    <span className="mt-0.5 block text-[11px] opacity-80">
-                      Livre
-                    </span>
-                  </button>
-                </div>
-
-                {selectedPreset === "custom" && (
-                  <div className="mt-3">
+            <form onSubmit={handleSubmit} className="mt-8 space-y-10">
+              <fieldset>
+                <legend className="text-lg font-bold">
+                  Valor da contribuição mensal
+                </legend>
+                <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-5">
+                  {([...PRESET_VALUES, "custom"] as const).map((val) => (
                     <label
-                      htmlFor="customAmount"
-                      className="block text-xs font-medium"
+                      key={val}
+                      className={`${optionClass} max-sm:last:col-span-2`}
                     >
-                      Informe o valor mensal desejado em R$ (mínimo R$ 20):
+                      <input
+                        type="radio"
+                        name="monthlyAmount"
+                        className="sr-only"
+                        checked={selectedPreset === val}
+                        onChange={() =>
+                          setSelectedPreset(val as number | "custom")
+                        }
+                      />
+                      <span className="font-titulo text-xl font-bold">
+                        {val === "custom" ? "Outro" : `R$\u00a0${val}`}
+                      </span>
+                      <span className="text-sm">
+                        {val === "custom"
+                          ? "valor livre"
+                          : val === 20
+                            ? "mínimo"
+                            : "por mês"}
+                      </span>
+                    </label>
+                  ))}
+                </div>
+                {selectedPreset === "custom" && (
+                  <div className="mt-4">
+                    <label htmlFor="customAmount" className="font-semibold">
+                      Valor mensal em reais (mínimo R$&nbsp;20)
                     </label>
                     <input
                       id="customAmount"
+                      name="customAmount"
                       type="number"
+                      inputMode="numeric"
                       min={20}
                       step={1}
                       value={customAmount}
                       onChange={(e) => setCustomAmount(e.target.value)}
-                      className={`mt-1.5 w-full rounded-xl px-3.5 py-2.5 text-sm ${inputTheme}`}
+                      className={inputClass}
                       required
                     />
                   </div>
                 )}
-              </div>
+              </fieldset>
 
-              {/* Forma de Contribuição */}
-              <div>
-                <label className="block text-sm font-semibold">
-                  2. Como prefere contribuir mensalmente? *
-                </label>
-                <div className="mt-2.5 grid gap-2.5 sm:grid-cols-2">
-                  {PAYMENT_METHODS.map((item) => {
-                    const active = paymentMethod === item.label;
-                    return (
-                      <button
-                        key={item.label}
-                        type="button"
-                        onClick={() => setPaymentMethod(item.label)}
-                        className={`rounded-xl border p-3 text-left transition ${
-                          active
-                            ? highContrast
-                              ? "border-yellow-400 bg-yellow-400 text-black"
-                              : "border-[#1E3A8A] bg-[#EFF6FF] text-[#1E3A8A] ring-2 ring-[#1E3A8A]/20"
-                            : highContrast
-                              ? "border-yellow-400 bg-black text-yellow-300"
-                              : "border-stone-200 bg-stone-50/60 text-stone-700 hover:border-stone-300 hover:bg-white"
-                        }`}
-                      >
-                        <div className="text-sm font-bold">{item.label}</div>
-                        <div className="mt-0.5 text-xs opacity-75">
-                          {item.hint}
-                        </div>
-                      </button>
-                    );
-                  })}
+              <fieldset>
+                <legend className="text-lg font-bold">
+                  Forma de contribuição
+                </legend>
+                <div className="mt-3 grid gap-3 sm:grid-cols-3">
+                  {PAYMENT_METHODS.map((item) => (
+                    <label key={item.label} className={optionClass}>
+                      <input
+                        type="radio"
+                        name="paymentMethod"
+                        className="sr-only"
+                        checked={paymentMethod === item.label}
+                        onChange={() => setPaymentMethod(item.label)}
+                      />
+                      <span className="font-bold">{item.label}</span>
+                      <span className="text-sm">{item.hint}</span>
+                    </label>
+                  ))}
                 </div>
-              </div>
+              </fieldset>
 
-              {/* Dados do Apoiador */}
-              <div className="space-y-4 pt-1">
-                <label className="block text-sm font-semibold">
-                  3. Seus dados para contato da secretaria *
-                </label>
-
+              <fieldset className="space-y-5">
+                <legend className="text-lg font-bold">
+                  Seus dados para contato
+                </legend>
                 <div>
-                  <label
-                    htmlFor="fullName"
-                    className="block text-xs font-medium opacity-80"
-                  >
-                    Nome Completo *
+                  <label htmlFor="fullName" className="font-semibold">
+                    Nome completo
                   </label>
                   <input
                     id="fullName"
+                    name="fullName"
                     type="text"
+                    autoComplete="name"
                     required
-                    placeholder="Ex: Maria Aparecida Silva"
+                    minLength={3}
+                    placeholder="Ex.: Maria Aparecida Silva"
                     value={fullName}
                     onChange={(e) => setFullName(e.target.value)}
-                    className={`mt-1 w-full rounded-xl px-3.5 py-2.5 text-sm ${inputTheme}`}
+                    className={inputClass}
                   />
                 </div>
-
-                <div className="grid gap-4 sm:grid-cols-2">
+                <div className="grid gap-5 sm:grid-cols-2">
                   <div>
-                    <label
-                      htmlFor="whatsapp"
-                      className="block text-xs font-medium opacity-80"
-                    >
-                      WhatsApp com DDD *
+                    <label htmlFor="whatsapp" className="font-semibold">
+                      WhatsApp com DDD
                     </label>
                     <input
                       id="whatsapp"
+                      name="whatsapp"
                       type="tel"
+                      autoComplete="tel-national"
                       required
                       placeholder="(15) 99999-9999"
                       value={whatsapp}
                       onChange={(e) =>
                         setWhatsapp(formatPhoneMask(e.target.value))
                       }
-                      className={`mt-1 w-full rounded-xl px-3.5 py-2.5 text-sm ${inputTheme}`}
+                      className={inputClass}
                     />
                   </div>
                   <div>
-                    <label
-                      htmlFor="email"
-                      className="block text-xs font-medium opacity-80"
-                    >
+                    <label htmlFor="email" className="font-semibold">
                       E-mail (opcional)
                     </label>
                     <input
                       id="email"
+                      name="email"
                       type="email"
+                      autoComplete="email"
+                      spellCheck={false}
                       placeholder="voce@exemplo.com"
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
-                      className={`mt-1 w-full rounded-xl px-3.5 py-2.5 text-sm ${inputTheme}`}
+                      className={inputClass}
                     />
                   </div>
                 </div>
-              </div>
+                <label className="flex cursor-pointer items-start gap-3 leading-relaxed">
+                  <input
+                    type="checkbox"
+                    name="showPublicName"
+                    checked={showPublicName}
+                    onChange={(e) => setShowPublicName(e.target.checked)}
+                    className="mt-1 h-5 w-5 shrink-0 accent-acao"
+                  />
+                  <span>
+                    Mostrar meu primeiro nome e a inicial do sobrenome no mural.
+                    Telefone, <span className="whitespace-nowrap">e-mail</span>{" "}
+                    e valor ficam em sigilo, conforme a LGPD.
+                  </span>
+                </label>
+              </fieldset>
 
-              <label className="flex items-start gap-2.5 pt-1 text-xs leading-relaxed sm:text-sm">
-                <input
-                  type="checkbox"
-                  checked={showPublicName}
-                  onChange={(e) => setShowPublicName(e.target.checked)}
-                  className="mt-0.5 h-4 w-4 rounded border-stone-300 text-[#1E3A8A]"
-                />
-                <span className="opacity-90">
-                  Exibir apenas meu primeiro nome no mural de apoiadores (seu
-                  telefone, e-mail e valor permanecem em sigilo conforme a
-                  LGPD).
-                </span>
-              </label>
-
-              {formError && (
-                <p
-                  className={`rounded-xl p-3.5 text-sm font-semibold ${
-                    highContrast
-                      ? "border border-yellow-400 text-yellow-300"
-                      : "border border-red-200 bg-red-50 text-red-700"
-                  }`}
+              <div>
+                {formError && (
+                  <p
+                    role="alert"
+                    className="mb-4 rounded-lg border-2 border-perigo p-4 font-semibold text-perigo"
+                  >
+                    {formError}
+                  </p>
+                )}
+                <button
+                  type="submit"
+                  disabled={submitting}
+                  className={`w-full px-6 py-4 text-lg ${primaryBtn}`}
                 >
-                  {formError}
-                </p>
-              )}
-
-              <button
-                type="submit"
-                disabled={submitting}
-                className={`w-full rounded-xl px-5 py-3.5 text-base transition disabled:opacity-60 ${primaryBtn}`}
-              >
-                {submitting
-                  ? "Registrando sua adesão..."
-                  : `Confirmar Adesão • R$ ${activeMonthlyAmount}/mês`}
-              </button>
+                  {submitting
+                    ? "Registrando sua adesão…"
+                    : `Confirmar adesão de R$\u00a0${activeMonthlyAmount}/mês`}
+                </button>
+                <div role="status">
+                  {lastSubmitted && (
+                    <div className="mt-6 rounded-lg border border-linha bg-campo p-6 text-no-campo">
+                      <p className="break-words font-titulo text-2xl font-bold">
+                        Adesão registrada, {lastSubmitted.fullName}!
+                      </p>
+                      <p className="mt-2">
+                        R${" "}
+                        {lastSubmitted.monthlyAmount
+                          .toFixed(2)
+                          .replace(".", ",")}
+                        /mês por {lastSubmitted.paymentMethod}. A secretaria vai
+                        entrar em contato pelo WhatsApp.
+                      </p>
+                      <a
+                        href={`https://wa.me/${APAE_WHATSAPP_NUMBER}?text=${encodeURIComponent(
+                          `Olá, APAE de Cerquilho! Meu nome é ${lastSubmitted.fullName} e acabei de preencher minha adesão como Sócio Contribuinte no site (R$ ${lastSubmitted.monthlyAmount},00/mês via ${lastSubmitted.paymentMethod}).`,
+                        )}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="mt-5 inline-block rounded-lg bg-sol px-5 py-3 font-bold text-no-sol transition-opacity hover:opacity-90"
+                      >
+                        Confirmar no WhatsApp da APAE
+                      </a>
+                    </div>
+                  )}
+                </div>
+              </div>
             </form>
           </section>
-
-          {/* Coluna Direita: Etapas + Mural da Comunidade */}
-          <aside className="space-y-6 lg:col-span-5">
-            <div className={`rounded-2xl p-6 ${cardTheme}`}>
-              <h2
-                className={`text-lg font-bold ${
-                  highContrast ? "text-yellow-300" : "text-[#1E3A8A]"
-                }`}
-              >
-                Como funciona na prática?
-              </h2>
-              <ol className="mt-4 space-y-4 text-sm">
-                <li className="flex gap-3">
-                  <span
-                    className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-bold ${
-                      highContrast
-                        ? "bg-yellow-400 text-black"
-                        : "bg-blue-100 text-[#1E3A8A]"
-                    }`}
-                  >
-                    1
-                  </span>
-                  <div>
-                    <p className="font-semibold">Você escolhe seu plano</p>
-                    <p className="mt-0.5 text-xs opacity-80">
-                      A partir de R$ 20,00 mensais, sem fidelidade ou multa de
-                      cancelamento.
-                    </p>
-                  </div>
-                </li>
-                <li className="flex gap-3">
-                  <span
-                    className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-bold ${
-                      highContrast
-                        ? "bg-yellow-400 text-black"
-                        : "bg-blue-100 text-[#1E3A8A]"
-                    }`}
-                  >
-                    2
-                  </span>
-                  <div>
-                    <p className="font-semibold">Atendimento direto da APAE</p>
-                    <p className="mt-0.5 text-xs opacity-80">
-                      A secretaria combina com você o envio da chave PIX, boleto
-                      ou carnê institucional.
-                    </p>
-                  </div>
-                </li>
-                <li className="flex gap-3">
-                  <span
-                    className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-bold ${
-                      highContrast
-                        ? "bg-yellow-400 text-black"
-                        : "bg-emerald-100 text-emerald-800"
-                    }`}
-                  >
-                    3
-                  </span>
-                  <div>
-                    <p className="font-semibold">100% revertido em Cerquilho</p>
-                    <p className="mt-0.5 text-xs opacity-80">
-                      Os recursos custeiam atendimentos clínicos, pedagógicos e
-                      estrutura da unidade local.
-                    </p>
-                  </div>
-                </li>
-              </ol>
-            </div>
-
-            <div className={`rounded-2xl p-6 ${cardTheme}`}>
-              <div className="flex items-center justify-between">
-                <h2
-                  className={`text-lg font-bold ${
-                    highContrast ? "text-yellow-300" : "text-[#1E3A8A]"
-                  }`}
-                >
-                  Comunidade de Apoiadores
-                </h2>
-                <span
-                  className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${
-                    highContrast
-                      ? "border border-yellow-400"
-                      : "bg-stone-100 text-stone-600"
-                  }`}
-                >
-                  {summary?.publicMembers.length ?? 0} registro(s)
-                </span>
-              </div>
-              <p className="mt-1 text-xs opacity-75">
-                Apenas o primeiro nome é exibido publicamente (LGPD).
-              </p>
-
-              <div className="mt-4 max-h-80 space-y-2.5 overflow-y-auto pr-1">
-                {loading ? (
-                  <p className="text-sm opacity-75">Carregando lista...</p>
-                ) : !summary || summary.publicMembers.length === 0 ? (
-                  <div
-                    className={`rounded-xl p-5 text-center text-sm ${
-                      highContrast
-                        ? "border border-yellow-400"
-                        : "bg-stone-50 text-stone-500 border border-dashed border-stone-200"
-                    }`}
-                  >
-                    Ainda não há adesões públicas registradas. Seja o primeiro
-                    apoiador!
-                  </div>
-                ) : (
-                  summary.publicMembers.map((member) => {
-                    const initial = member.displayName[0]?.toUpperCase() || "A";
-                    const isActive = member.status === "Contribuinte Ativo";
-                    return (
-                      <div
-                        key={member.id}
-                        className={`flex items-center justify-between rounded-xl px-3.5 py-2.5 text-sm ${
-                          highContrast
-                            ? "border border-yellow-400 bg-black"
-                            : "bg-stone-50/80 border border-stone-200/80"
-                        }`}
-                      >
-                        <div className="flex items-center gap-3">
-                          <div
-                            className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-bold ${
-                              highContrast
-                                ? "bg-yellow-400 text-black"
-                                : isActive
-                                  ? "bg-emerald-100 text-emerald-800"
-                                  : "bg-blue-100 text-[#1E3A8A]"
-                            }`}
-                          >
-                            {initial}
-                          </div>
-                          <div>
-                            <p className="font-semibold leading-tight">
-                              {member.displayName}
-                            </p>
-                            <p className="text-[11px] opacity-70">
-                              {new Date(member.createdAt).toLocaleDateString(
-                                "pt-BR",
-                              )}
-                            </p>
-                          </div>
-                        </div>
-                        <span
-                          className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
-                            isActive
-                              ? highContrast
-                                ? "bg-yellow-400 text-black"
-                                : "bg-emerald-100 text-emerald-800"
-                              : highContrast
-                                ? "border border-yellow-400 text-yellow-300"
-                                : "bg-amber-100/80 text-amber-900"
-                          }`}
-                        >
-                          {member.status}
-                        </span>
-                      </div>
-                    );
-                  })
-                )}
-              </div>
-            </div>
-          </aside>
         </div>
+
+        {/* Mural */}
+        <section
+          aria-labelledby="mural-titulo"
+          className="border-t border-linha bg-nevoa"
+        >
+          <div className="mx-auto max-w-6xl px-5 py-16 sm:px-8 sm:py-20">
+            <h2
+              id="mural-titulo"
+              className="text-4xl font-extrabold leading-tight text-titulo"
+            >
+              Comunidade de apoiadores
+            </h2>
+            {loading ? (
+              <p className="mt-5 text-lg text-suave">Carregando lista…</p>
+            ) : !summary ? (
+              <p className="mt-5 text-lg text-suave">
+                Não foi possível carregar o mural. Atualize a página.
+              </p>
+            ) : summary.publicMembers.length === 0 ? (
+              <p className="mt-5 text-lg text-suave">
+                Ainda não há adesões registradas. Seja o primeiro apoiador!
+              </p>
+            ) : (
+              <ul className="mt-8 grid max-h-[32rem] gap-x-10 overflow-y-auto sm:grid-cols-2 lg:grid-cols-3">
+                {summary.publicMembers.map((member) => (
+                  <li
+                    key={member.id}
+                    className="min-w-0 border-b border-linha py-4"
+                  >
+                    <p className="truncate font-titulo text-xl font-bold">
+                      {member.displayName}
+                    </p>
+                    <p className="text-sm text-suave">
+                      {member.status}, adesão em{" "}
+                      {new Date(member.createdAt).toLocaleDateString("pt-BR")}
+                    </p>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        </section>
 
         {/* Painel Administrativo (Secretaria APAE) */}
         {adminPassword && summary?.adminMembers && (
-          <section className={`rounded-2xl p-6 sm:p-8 ${cardTheme}`}>
-            <div className="flex flex-wrap items-center justify-between gap-4 border-b border-stone-200 pb-5">
-              <div>
-                <h2 className="text-xl font-bold">
-                  Painel da Secretaria • Gestão de Sócios
-                </h2>
-                <p className="mt-0.5 text-sm opacity-85">
-                  Receita mensal ativa estimada:{" "}
-                  <strong>
-                    R${" "}
-                    {summary.estimatedMonthlyRevenue
-                      .toFixed(2)
-                      .replace(".", ",")}
-                    /mês
-                  </strong>
-                </p>
-              </div>
-
-              <div className="flex flex-wrap items-center gap-3">
-                <form
-                  onSubmit={handleUpdateGoal}
-                  className="flex items-center gap-2"
-                >
-                  <label htmlFor="goalInput" className="text-xs font-semibold">
-                    Meta de Sócios:
-                  </label>
-                  <input
-                    id="goalInput"
-                    type="number"
-                    min={1}
-                    value={goalInput}
-                    onChange={(e) => setGoalInput(e.target.value)}
-                    className={`w-20 rounded-lg px-2.5 py-1.5 text-sm ${inputTheme}`}
-                  />
-                  <button
-                    type="submit"
-                    className={`rounded-lg px-3 py-1.5 text-xs font-bold ${primaryBtn}`}
+          <section
+            aria-labelledby="painel-titulo"
+            className="border-t border-linha"
+          >
+            <div className="mx-auto max-w-6xl px-5 py-16 sm:px-8">
+              <div className="flex flex-wrap items-end justify-between gap-6">
+                <div>
+                  <h2
+                    id="painel-titulo"
+                    className="text-3xl font-extrabold text-titulo"
                   >
-                    Salvar Meta
+                    Painel da Secretaria
+                  </h2>
+                  <p className="mt-1">
+                    Receita mensal ativa estimada:{" "}
+                    <strong>
+                      R${" "}
+                      {summary.estimatedMonthlyRevenue
+                        .toFixed(2)
+                        .replace(".", ",")}
+                      /mês
+                    </strong>
+                  </p>
+                </div>
+                <div className="flex flex-wrap items-end gap-3">
+                  <form
+                    onSubmit={handleUpdateGoal}
+                    className="flex items-end gap-2"
+                  >
+                    <div className="w-28">
+                      <label
+                        htmlFor="goalInput"
+                        className="text-sm font-semibold"
+                      >
+                        Meta de sócios
+                      </label>
+                      <input
+                        id="goalInput"
+                        type="number"
+                        min={1}
+                        value={goalInput}
+                        onChange={(e) => setGoalInput(e.target.value)}
+                        className={inputClass}
+                      />
+                    </div>
+                    <button type="submit" className={`px-4 py-3 ${primaryBtn}`}>
+                      Salvar meta
+                    </button>
+                  </form>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setAdminPassword("");
+                      fetchSummary();
+                    }}
+                    className={`px-4 py-3 ${outlineBtn}`}
+                  >
+                    Sair do painel
                   </button>
-                </form>
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    setAdminPassword("");
-                    fetchSummary();
-                  }}
-                  className="rounded-lg border border-stone-300 px-3 py-1.5 text-xs font-semibold hover:bg-stone-100"
-                >
-                  Sair do Admin
-                </button>
+                </div>
               </div>
-            </div>
 
-            <div className="mt-5 overflow-x-auto">
-              {summary.adminMembers.length === 0 ? (
-                <p className="py-4 text-sm opacity-75">
-                  Nenhum cadastro registrado ainda.
-                </p>
-              ) : (
-                <table className="w-full text-left text-sm">
-                  <thead>
-                    <tr className="border-b border-stone-200 text-xs uppercase opacity-75">
-                      <th className="py-2.5 pr-3">Nome Completo</th>
-                      <th className="py-2.5 pr-3">WhatsApp</th>
-                      <th className="py-2.5 pr-3">Valor / Forma</th>
-                      <th className="py-2.5 pr-3">Status</th>
-                      <th className="py-2.5 text-right">Ações</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {summary.adminMembers.map((m: AdminMemberItem) => {
-                      const cleanWa = m.whatsapp.replace(/\D/g, "");
-                      const waLink = `https://wa.me/55${cleanWa}?text=${encodeURIComponent(
-                        `Olá, ${m.fullName}! Aqui é da secretaria da APAE de Cerquilho. Recebemos seu cadastro como Sócio Contribuinte (R$ ${m.monthlyAmount},00/mês via ${m.paymentMethod}) e gostaríamos de finalizar sua ativação.`,
-                      )}`;
+              <div className="mt-8 overflow-x-auto">
+                {summary.adminMembers.length === 0 ? (
+                  <p className="py-4 text-suave">
+                    Nenhum cadastro registrado ainda.
+                  </p>
+                ) : (
+                  <table className="w-full min-w-[46rem] text-left">
+                    <thead>
+                      <tr className="border-b-2 border-linha text-sm text-suave">
+                        <th className="py-3 pr-4">Nome completo</th>
+                        <th className="py-3 pr-4">WhatsApp</th>
+                        <th className="py-3 pr-4">Valor e forma</th>
+                        <th className="py-3 pr-4">Status</th>
+                        <th className="py-3 text-right">Ações</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {summary.adminMembers.map((m: AdminMemberItem) => {
+                        const cleanWa = m.whatsapp.replace(/\D/g, "");
+                        const waLink = `https://wa.me/55${cleanWa}?text=${encodeURIComponent(
+                          `Olá, ${m.fullName}! Aqui é da secretaria da APAE de Cerquilho. Recebemos seu cadastro como Sócio Contribuinte (R$ ${m.monthlyAmount},00/mês via ${m.paymentMethod}) e gostaríamos de finalizar sua ativação.`,
+                        )}`;
 
-                      return (
-                        <tr key={m.id} className="border-b border-stone-200/70">
-                          <td className="py-3.5 pr-3">
-                            <div className="font-semibold">{m.fullName}</div>
-                            {m.email && (
-                              <div className="text-xs opacity-75">
-                                {m.email}
+                        return (
+                          <tr key={m.id} className="border-b border-linha">
+                            <td className="py-4 pr-4">
+                              <div className="font-semibold">{m.fullName}</div>
+                              {m.email && (
+                                <div className="text-sm text-suave">
+                                  {m.email}
+                                </div>
+                              )}
+                            </td>
+                            <td className="whitespace-nowrap py-4 pr-4">
+                              <a
+                                href={waLink}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="font-semibold underline"
+                              >
+                                {m.whatsapp}
+                              </a>
+                            </td>
+                            <td className="py-4 pr-4">
+                              <strong>R$&nbsp;{m.monthlyAmount}/mês</strong>
+                              <div className="text-sm text-suave">
+                                {m.paymentMethod}
                               </div>
-                            )}
-                          </td>
-                          <td className="py-3.5 pr-3">
-                            <a
-                              href={waLink}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="font-semibold underline"
-                            >
-                              {m.whatsapp}
-                            </a>
-                          </td>
-                          <td className="py-3.5 pr-3">
-                            <strong>R$ {m.monthlyAmount}/mês</strong>
-                            <div className="text-xs opacity-75">
-                              {m.paymentMethod}
-                            </div>
-                          </td>
-                          <td className="py-3.5 pr-3">{m.status}</td>
-                          <td className="space-x-2 py-3.5 text-right">
-                            <button
-                              type="button"
-                              onClick={() => handleToggleStatus(m.id)}
-                              className={`rounded-lg px-2.5 py-1.5 text-xs font-bold ${primaryBtn}`}
-                            >
-                              {m.status === "Aguardando Contato"
-                                ? "Ativar Sócio"
-                                : "Voltar Pendente"}
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => handleDeleteMember(m.id)}
-                              className="rounded-lg bg-red-600 px-2.5 py-1.5 text-xs font-bold text-white hover:bg-red-700"
-                            >
-                              Excluir
-                            </button>
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              )}
+                            </td>
+                            <td className="py-4 pr-4">{m.status}</td>
+                            <td className="space-x-2 whitespace-nowrap py-4 text-right text-sm">
+                              <button
+                                type="button"
+                                onClick={() => handleToggleStatus(m.id)}
+                                className={`px-3 py-2 ${primaryBtn}`}
+                              >
+                                {m.status === "Aguardando Contato"
+                                  ? "Ativar sócio"
+                                  : "Voltar para pendente"}
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleDeleteMember(m.id)}
+                                className={`px-3 py-2 text-perigo ${outlineBtn}`}
+                              >
+                                Excluir
+                              </button>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                )}
+              </div>
             </div>
           </section>
         )}
       </main>
 
-      {/* Rodapé Institucional */}
       {/* Rodapé Institucional e Créditos do Projeto de Extensão */}
-      <footer
-        className={`mt-14 border-t px-4 py-8 text-sm ${
-          highContrast
-            ? "border-yellow-400 bg-neutral-950"
-            : "border-stone-200 bg-white text-stone-600"
-        }`}
-      >
-        <div className="mx-auto max-w-5xl">
-          <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+      <footer className="border-t border-linha bg-ceu text-no-ceu">
+        <div className="mx-auto max-w-6xl px-5 py-14 sm:px-8">
+          <div className="grid gap-10 lg:grid-cols-[1.4fr_1fr_auto]">
             <div>
-              <p
-                className={`font-bold ${
-                  highContrast ? "text-yellow-300" : "text-[#1E3A8A]"
-                }`}
-              >
-                APAE de Cerquilho • Associação de Pais e Amigos dos Excepcionais
+              <p className="font-titulo text-3xl font-bold">
+                APAE de Cerquilho
               </p>
-              <p className="mt-1 text-xs">
-                Av. Brasil, 670 – Centro, Cerquilho – SP • CNPJ:
-                53.845.528/0001-28
+              <p className="mt-2">
+                Associação de Pais e Amigos dos Excepcionais
               </p>
-              <p className="text-xs">
-                WhatsApp: (15) 99637-9606 • E-mail:
-                administrativo@apaecerquilho.org.br
-              </p>
+              <p className="mt-1">CNPJ: 53.845.528/0001-28</p>
             </div>
-
+            <address className="space-y-1 not-italic">
+              <p>Av. Brasil, 670 – Centro, Cerquilho – SP</p>
+              <p>
+                WhatsApp:{" "}
+                <a
+                  href={`https://wa.me/${APAE_WHATSAPP_NUMBER}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="underline underline-offset-4 hover:no-underline"
+                >
+                  (15) 99637-9606
+                </a>
+              </p>
+              <p>
+                <a
+                  href="mailto:administrativo@apaecerquilho.org.br"
+                  className="break-words underline underline-offset-4 hover:no-underline"
+                >
+                  administrativo@apaecerquilho.org.br
+                </a>
+              </p>
+            </address>
             {!adminPassword && (
               <button
                 type="button"
-                onClick={() => setShowAdminModal(true)}
-                className={`self-start rounded-xl border px-3.5 py-2 text-xs font-semibold transition sm:self-auto ${
-                  highContrast
-                    ? "border-yellow-400 text-yellow-300"
-                    : "border-stone-300 text-stone-700 hover:bg-stone-100"
-                }`}
+                onClick={() => adminDialog.current?.showModal()}
+                className={`justify-self-start self-start px-4 py-3 ${outlineBtn}`}
               >
-                Área da Secretaria APAE
+                Área da Secretaria
               </button>
             )}
           </div>
-
-          <div
-            className={`mt-6 border-t pt-4 text-xs ${
-              highContrast
-                ? "border-yellow-400/50 text-yellow-200"
-                : "border-stone-200/80 text-stone-500"
-            }`}
-          >
-            <p>
-              Projeto de Extensão Universitária • Curso de Sistemas de
-              Informação (Anhanguera) — Desenvolvido por{" "}
-              <strong
-                className={highContrast ? "text-yellow-300" : "text-stone-700"}
-              >
-                Fabio Echenique Gomes
-              </strong>
-              .
-            </p>
-          </div>
+          <p className="mt-12 text-sm">
+            Projeto de Extensão Universitária, curso de Sistemas de Informação
+            (Anhanguera). Desenvolvido por{" "}
+            <a
+              href="https://portfolio-fabio-tau.vercel.app"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="font-bold underline underline-offset-4 hover:no-underline"
+            >
+              Fabio Echenique Gomes
+            </a>
+            .
+          </p>
         </div>
       </footer>
 
-      {/* Modal de Login Administrativo */}
-      {showAdminModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs">
-          <div className={`w-full max-w-sm rounded-2xl p-6 ${cardTheme}`}>
-            <h3 className="text-lg font-bold">Acesso Restrito • Secretaria</h3>
-            <p className="mt-1 text-xs opacity-80">
-              Digite a senha administrativa para gerenciar os sócios
-              contribuintes.
+      {/* Login Administrativo */}
+      <dialog
+        ref={adminDialog}
+        aria-labelledby="login-titulo"
+        onClose={() => {
+          setAdminError("");
+          setAdminPasswordInput("");
+        }}
+        className="m-auto w-[calc(100%-2rem)] max-w-sm overscroll-contain rounded-lg border border-linha bg-papel p-7 text-tinta backdrop:bg-black/60"
+      >
+        <h2 id="login-titulo" className="text-2xl font-bold text-titulo">
+          Acesso da Secretaria
+        </h2>
+        <form onSubmit={handleAdminLogin} className="mt-5">
+          <label htmlFor="adminPassword" className="font-semibold">
+            Senha administrativa
+          </label>
+          <input
+            id="adminPassword"
+            type="password"
+            autoComplete="current-password"
+            required
+            value={adminPasswordInput}
+            onChange={(e) => setAdminPasswordInput(e.target.value)}
+            className={inputClass}
+          />
+          {adminError && (
+            <p role="alert" className="mt-2 font-semibold text-perigo">
+              {adminError}
             </p>
-            <form onSubmit={handleAdminLogin} className="mt-4 space-y-3">
-              <input
-                type="password"
-                required
-                placeholder="Senha administrativa"
-                value={adminPasswordInput}
-                onChange={(e) => setAdminPasswordInput(e.target.value)}
-                className={`w-full rounded-xl px-3.5 py-2.5 text-sm ${inputTheme}`}
-              />
-              {adminError && (
-                <p className="text-xs font-semibold text-red-500">
-                  {adminError}
-                </p>
-              )}
-              <div className="flex justify-end gap-2 pt-1">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setShowAdminModal(false);
-                    setAdminError("");
-                  }}
-                  className="rounded-xl border border-stone-300 px-3.5 py-2 text-xs font-semibold"
-                >
-                  Cancelar
-                </button>
-                <button
-                  type="submit"
-                  className={`rounded-xl px-4 py-2 text-xs font-bold ${primaryBtn}`}
-                >
-                  Entrar
-                </button>
-              </div>
-            </form>
+          )}
+          <div className="mt-6 flex justify-end gap-3">
+            <button
+              type="button"
+              onClick={() => adminDialog.current?.close()}
+              className={`px-4 py-3 ${outlineBtn}`}
+            >
+              Cancelar
+            </button>
+            <button type="submit" className={`px-5 py-3 ${primaryBtn}`}>
+              Entrar
+            </button>
           </div>
-        </div>
-      )}
+        </form>
+      </dialog>
     </div>
   );
 }
