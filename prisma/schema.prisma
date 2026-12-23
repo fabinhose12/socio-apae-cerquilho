@@ -17,6 +17,7 @@ enum PaymentMethod {
 enum MemberStatus {
   AGUARDANDO_CONTATO
   CONTRIBUINTE_ATIVO
+  PLANO_ENCERRADO
 }
 
 model CampaignConfig {
@@ -36,6 +37,8 @@ model ContributorMember {
   showPublicName Boolean       @default(true)
   status         MemberStatus  @default(AGUARDANDO_CONTATO)
   createdAt      DateTime      @default(now())
+  vencimento     DateTime?     @db.Date
+  prazoFinal     DateTime?     @db.Date // preenchido quando o lembrete do vencimento sai
 
   @@index([createdAt(sort: Desc)])
   @@index([status])

@@ -1,4 +1,10 @@
-import { MemberStatus, PaymentMethod } from "@prisma/client";
+import {
+  ContributorMember,
+  MemberStatus,
+  PaymentMethod,
+} from "@prisma/client";
+import type { Socio } from "@/lib/email";
+import { hoje, somarMes } from "@/lib/plano";
 import { prisma } from "@/lib/prisma";
 import {
   AdminMemberItem,
@@ -27,6 +33,7 @@ const PAYMENT_FROM_PRISMA: Record<PaymentMethod, PaymentMethodLabel> = {
 const STATUS_FROM_PRISMA: Record<MemberStatus, MemberStatusLabel> = {
   [MemberStatus.AGUARDANDO_CONTATO]: "Aguardando Contato",
   [MemberStatus.CONTRIBUINTE_ATIVO]: "Contribuinte Ativo",
+  [MemberStatus.PLANO_ENCERRADO]: "Plano Encerrado",
 };
 
 function formatPublicDisplayName(
@@ -67,7 +74,12 @@ export async function getMembershipSummary(
 
   const memberGoal = config?.memberGoal ?? DEFAULT_MEMBER_GOAL;
 
-  const publicMembers: PublicMemberItem[] = rows.map((row) => ({
+  // Quem perdeu a margarida sai do mural e das contagens públicas.
+  const currentRows = rows.filter(
+    (r) => r.status !== MemberStatus.PLANO_ENCERRADO,
+  );
+
+  const publicMembers: PublicMemberItem[] = currentRows.map((row) => ({
     id: row.id,
     displayName: formatPublicDisplayName(row.fullName, row.showPublicName),
     status: STATUS_FROM_PRISMA[row.status],
@@ -86,6 +98,8 @@ export async function getMembershipSummary(
         showPublicName: row.showPublicName,
         status: STATUS_FROM_PRISMA[row.status],
         createdAt: row.createdAt.toISOString(),
+        vencimento: row.vencimento?.toISOString() ?? null,
+        prazoFinal: row.prazoFinal?.toISOString() ?? null,
       }))
     : undefined;
 
@@ -93,7 +107,7 @@ export async function getMembershipSummary(
     (r) => r.status === MemberStatus.CONTRIBUINTE_ATIVO,
   );
   const totalActiveMembers = activeRows.length;
-  const totalRegisteredMembers = rows.length;
+  const totalRegisteredMembers = currentRows.length;
   const estimatedMonthlyRevenue = activeRows.reduce(
     (acc, r) => acc + r.monthlyAmount,
     0,
@@ -134,23 +148,112 @@ export async function createContributorMember(input: {
   return getMembershipSummary(false);
 }
 
-export async function toggleMemberStatus(
+function toSocio(row: ContributorMember): Socio {
+  return { ...row, paymentMethod: PAYMENT_FROM_PRISMA[row.paymentMethod] };
+}
+
+/** Devolve o sócio quando ele acabou de ser ativado; senão, null. */
+export async function toggleMemberStatus(id: string): Promise<Socio | null> {
+  // O filtro por status evita ativar (e mandar e-mail) duas vezes num clique duplo.
+  const vencimento = somarMes(hoje());
+  const ativados = await prisma.contributorMember.updateManyAndReturn({
+    where: { id, status: MemberStatus.AGUARDANDO_CONTATO },
+    data: {
+      status: MemberStatus.CONTRIBUINTE_ATIVO,
+      vencimento,
+      prazoFinal: null,
+    },
+  });
+  if (ativados.length > 0) return toSocio(ativados[0]);
+
+  await prisma.contributorMember.updateMany({
+    where: { id, status: MemberStatus.CONTRIBUINTE_ATIVO },
+    data: {
+      status: MemberStatus.AGUARDANDO_CONTATO,
+      vencimento: null,
+      prazoFinal: null,
+    },
+  });
+  return null;
+}
+
+/** Soma um mês ao plano. O vencimento esperado impede renovar duas vezes. */
+export async function renewMember(
   id: string,
-): Promise<MembershipSummary> {
-  const current = await prisma.contributorMember.findUnique({ where: { id } });
-  if (current) {
-    const nextStatus =
-      current.status === MemberStatus.AGUARDANDO_CONTATO
-        ? MemberStatus.CONTRIBUINTE_ATIVO
-        : MemberStatus.AGUARDANDO_CONTATO;
+  vencimentoAtual: Date | null,
+): Promise<boolean> {
+  const { count } = await prisma.contributorMember.updateMany({
+    where: {
+      id,
+      status: MemberStatus.CONTRIBUINTE_ATIVO,
+      vencimento: vencimentoAtual,
+    },
+    data: {
+      vencimento: somarMes(vencimentoAtual ?? hoje()),
+      prazoFinal: null,
+    },
+  });
+  return count > 0;
+}
 
-    await prisma.contributorMember.update({
-      where: { id },
-      data: { status: nextStatus },
-    });
-  }
+export async function encerrarPlanosForaDoPrazo(dia: Date): Promise<Socio[]> {
+  const rows = await prisma.contributorMember.updateManyAndReturn({
+    where: {
+      status: MemberStatus.CONTRIBUINTE_ATIVO,
+      prazoFinal: { lt: dia },
+    },
+    data: { status: MemberStatus.PLANO_ENCERRADO },
+  });
+  return rows.map(toSocio);
+}
 
-  return getMembershipSummary(true);
+export async function listarParaLembrar(dia: Date) {
+  const rows = await prisma.contributorMember.findMany({
+    where: {
+      status: MemberStatus.CONTRIBUINTE_ATIVO,
+      vencimento: { lte: dia },
+      prazoFinal: null,
+    },
+    orderBy: { vencimento: "asc" },
+  });
+  return rows.map((row) => ({
+    ...toSocio(row),
+    vencimento: row.vencimento!,
+  }));
+}
+
+export async function iniciarPrazo(
+  id: string,
+  vencimento: Date,
+  prazoFinal: Date,
+) {
+  // Se a secretaria renovou durante o envio, o vencimento mudou e nada é gravado.
+  await prisma.contributorMember.updateMany({
+    where: { id, vencimento, status: MemberStatus.CONTRIBUINTE_ATIVO },
+    data: { prazoFinal },
+  });
+}
+
+export async function listarComSede(): Promise<Socio[]> {
+  const rows = await prisma.contributorMember.findMany({
+    where: {
+      status: MemberStatus.CONTRIBUINTE_ATIVO,
+      prazoFinal: { not: null },
+    },
+    orderBy: { prazoFinal: "asc" },
+  });
+  return rows.map(toSocio);
+}
+
+export async function listarAVencer(dia: Date, ate: Date): Promise<Socio[]> {
+  const rows = await prisma.contributorMember.findMany({
+    where: {
+      status: MemberStatus.CONTRIBUINTE_ATIVO,
+      vencimento: { gt: dia, lte: ate },
+    },
+    orderBy: { vencimento: "asc" },
+  });
+  return rows.map(toSocio);
 }
 
 export async function deleteContributorMember(
