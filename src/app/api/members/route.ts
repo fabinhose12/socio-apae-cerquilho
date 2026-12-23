@@ -78,10 +78,10 @@ export async function POST(request: NextRequest) {
     const body = await request.json();
     const fullName = String(body.fullName || "").trim();
     const whatsapp = String(body.whatsapp || "").trim();
-    const email = body.email ? String(body.email).trim() : undefined;
+    const email = String(body.email || "").trim();
     const monthlyAmount = Number(body.monthlyAmount);
     const paymentMethod = body.paymentMethod as PaymentMethodLabel;
-    const showPublicName = Boolean(body.showPublicName);
+    const showPublicName = body.showPublicName === true;
 
     if (fullName.length < 3) {
       return NextResponse.json(
@@ -98,9 +98,9 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    if (email && !EMAIL_REGEX.test(email)) {
+    if (!EMAIL_REGEX.test(email)) {
       return NextResponse.json(
-        { error: "Informe um e-mail válido ou deixe o campo em branco." },
+        { error: "Informe um e-mail válido." },
         { status: 400 },
       );
     }

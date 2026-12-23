@@ -81,7 +81,7 @@ export default function SocioApaePage() {
   const [customAmount, setCustomAmount] = useState("25");
   const [paymentMethod, setPaymentMethod] =
     useState<PaymentMethodLabel>("PIX Mensal");
-  const [showPublicName, setShowPublicName] = useState(true);
+  const [showPublicName, setShowPublicName] = useState(false);
 
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState("");
@@ -178,7 +178,7 @@ export default function SocioApaePage() {
       setEmail("");
       setSelectedPreset(20);
       setPaymentMethod("PIX Mensal");
-      setShowPublicName(true);
+      setShowPublicName(false);
     } catch {
       setFormError("Falha de conexão. Tente novamente.");
     } finally {
@@ -605,13 +605,14 @@ export default function SocioApaePage() {
                   </div>
                   <div>
                     <label htmlFor="email" className="font-semibold">
-                      E-mail (opcional)
+                      E-mail
                     </label>
                     <input
                       id="email"
                       name="email"
                       type="email"
                       autoComplete="email"
+                      required
                       spellCheck={false}
                       placeholder="voce@exemplo.com"
                       value={email}
@@ -633,9 +634,11 @@ export default function SocioApaePage() {
                     className="mt-1 h-5 w-5 shrink-0 accent-acao"
                   />
                   <span>
-                    Mostrar meu primeiro nome e a inicial do sobrenome no mural.
-                    Telefone, <span className="whitespace-nowrap">e-mail</span>{" "}
-                    e valor ficam em sigilo, conforme a LGPD.
+                    Quero aparecer no mural com meu primeiro nome e a inicial do
+                    sobrenome. Se deixar desmarcada, você aparece como Apoiador
+                    Anônimo. Telefone,{" "}
+                    <span className="whitespace-nowrap">e-mail</span> e valor
+                    ficam em sigilo, conforme a LGPD.
                   </span>
                 </label>
                 <button
@@ -731,7 +734,7 @@ export default function SocioApaePage() {
                       {member.displayName}
                     </p>
                     <p className="text-sm text-suave">
-                      {member.status}, adesão em{" "}
+                      Adesão em{" "}
                       {new Date(member.createdAt).toLocaleDateString("pt-BR")}
                     </p>
                   </li>
@@ -760,7 +763,7 @@ export default function SocioApaePage() {
                     Receita mensal ativa estimada:{" "}
                     <strong>
                       R${" "}
-                      {summary.estimatedMonthlyRevenue
+                      {(summary.estimatedMonthlyRevenue ?? 0)
                         .toFixed(2)
                         .replace(".", ",")}
                       /mês
