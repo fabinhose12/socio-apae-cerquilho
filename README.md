@@ -11,7 +11,7 @@ Organizações assistenciais dependem de previsibilidade financeira para manter 
 
 ## ✨ Funcionalidades Principais
 - **Termo de Adesão Digital:** Seleção de planos mensais a partir de R$ 20,00 (com opção de valor livre) e escolha da forma de pagamento preferida.
-- **Integração Direta com WhatsApp:** Após o envio do formulário, o apoiador pode iniciar o atendimento diretamente com a secretaria da APAE com mensagem pré-preenchida.
+- **Integração Direta com WhatsApp:** Ao confirmar a adesão, o apoiador vai direto para o WhatsApp da APAE, com valor e forma de pagamento já escritos na mensagem.
 - **Privacidade e Conformidade (LGPD):** O mural público da comunidade exibe apenas o primeiro nome e inicial do sobrenome (ou *Apoiador Anônimo*), mantendo WhatsApp, e-mail e valor individual restritos ao painel administrativo.
 - **Painel Administrativo da Secretaria:** Cada colaborador tem a própria conta, com sessão de 8 horas e limite de tentativas. O painel permite visualizar contatos completos, iniciar conversa no WhatsApp com um clique, alternar status (*Aguardando Contato* / *Contribuinte Ativo*), acompanhar a receita mensal ativa estimada e ajustar a meta da campanha.
 - **Ciclo do Plano com Margaridas:** ao ativar um sócio, ele recebe por e-mail a confirmação com a margarida dele. No vencimento mensal, recebe um lembrete com 7 dias para renovar com a secretaria. Sem renovação, o plano é encerrado e a margarida sai do jardim.
